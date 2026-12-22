@@ -518,3 +518,59 @@ test("a saved position gives the same random numbers again", () => {
   r.load(at);
   assert.deepEqual(forty(), first);
 });
+
+test("an outward hand hides faces from its owner and shows faces and order to everyone else", () => {
+  const outwardManifest = defineManifest({
+    ...manifest,
+    zones: {
+      ...manifest.zones,
+      "hand-a": { kind: "hand", owner: "a", visibility: "others" },
+    },
+  });
+  const outwardGame = defineGame(outwardManifest, {
+    setup({ table, setActive }): State {
+      table.spawn("x", { zone: "deck" });
+      table.spawn("x", { zone: "hand-a" });
+      table.spawn("y", { zone: "hand-a" });
+      setActive(["a"]);
+      return { mode: "provisional", seen: [], lastFrom: null, settled: "fine", fired: [] };
+    },
+    handle(_, ctx) {
+      ctx.perform();
+      ctx.provisional();
+    },
+  });
+  const h = harness(outwardGame);
+  const [one, two] = h.table.pile("hand-a").objects.map((o) => o.id);
+  const mine = h.view("a").filter((o) => "zone" in o.location && o.location.zone === "hand-a");
+  assert.ok(mine.every((o) => o.proto === null), "owner cannot see faces");
+  assert.deepEqual(
+    mine.map((o) => ("index" in o.location ? o.location.index : -1)).sort(),
+    [0, 1],
+    "owner sees order",
+  );
+  const theirs = h.view("b").filter((o) => "zone" in o.location && o.location.zone === "hand-a");
+  assert.deepEqual(
+    theirs.map((o) => o.proto).sort(),
+    ["x", "y"],
+    "teammates see faces",
+  );
+  assert.deepEqual(
+    theirs.map((o) => ("index" in o.location ? o.location.index : -1)).sort(),
+    [0, 1],
+    "teammates see order",
+  );
+  const spec = h.view(null).filter((o) => "zone" in o.location && o.location.zone === "hand-a");
+  assert.deepEqual(
+    spec.map((o) => o.proto).sort(),
+    ["x", "y"],
+    "spectators see faces",
+  );
+
+  // Drawing into an outward hand reveals to teammates (seals undo) without
+  // scrambling existing cards' aliases for them.
+  const before = [h.aliasOf("b", one!), h.aliasOf("b", two!)];
+  assert.ok(h.move("a", h.table.pile("deck").top()!.id, { zone: "hand-a" }).ok);
+  assert.equal(h.canUndo("a"), false, "drawing into an outward hand reveals");
+  assert.deepEqual([h.aliasOf("b", one!), h.aliasOf("b", two!)], before, "existing aliases stay stable");
+});

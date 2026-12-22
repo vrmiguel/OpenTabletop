@@ -19,7 +19,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::location::ObjectId;
-use crate::manifest::Zone;
+use crate::manifest::{HandVisibility, Zone};
 use crate::rng::{Rng, Seed, Stream};
 use crate::table::{Table, Viewer};
 
@@ -88,7 +88,10 @@ impl Aliases {
                 .filter_map(|id| {
                     let (zone, _) = table.list_position(id)?;
                     match table.zone(zone) {
-                        Ok(Zone::Hand(h)) if *v != Viewer::Seat(h.owner.clone()) => {
+                        Ok(Zone::Hand(h))
+                            if h.visibility == HandVisibility::Owner
+                                && *v != Viewer::Seat(h.owner.clone()) =>
+                        {
                             Some((id, zone.to_owned()))
                         }
                         _ => None,

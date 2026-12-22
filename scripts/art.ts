@@ -497,6 +497,239 @@ export const dominoesArt = (): Record<string, string> => ({
   "back.svg": dominoBack(),
 });
 
+// ---------------------------------------------------------------- hanabi
+
+const HANABI_CARD = [580, 820] as const;
+const HANABI_BG = "#141926";
+const HANABI_SUITS = [
+  { key: "R", fill: "#e0483e", glow: "#ff8c7a" },
+  { key: "Y", fill: "#f0c030", glow: "#ffe580" },
+  { key: "G", fill: "#36b368", glow: "#80e6a8" },
+  { key: "B", fill: "#3b8eea", glow: "#8bc4ff" },
+  { key: "W", fill: "#f2efe9", glow: "#ffffff" },
+] as const;
+type HanabiSuit = (typeof HANABI_SUITS)[number];
+
+/** Distinct geometric firework emblem per colour so suits stay readable without colour. */
+function hanabiEmblem(suit: HanabiSuit["key"], x: number, y: number, r: number, color: string): string {
+  switch (suit) {
+    case "R": {
+      // Chrysanthemum: 8-point starburst
+      const pts: string[] = [];
+      for (let i = 0; i < 16; i++) {
+        const a = (i * Math.PI) / 8 - Math.PI / 2;
+        const rad = i % 2 === 0 ? r : r * 0.42;
+        pts.push(`${(x + Math.cos(a) * rad).toFixed(1)},${(y + Math.sin(a) * rad).toFixed(1)}`);
+      }
+      return `<polygon points="${pts.join(" ")}" fill="${color}"/>`;
+    }
+    case "Y": {
+      // Diamond lantern
+      return `<polygon points="${x},${y - r} ${x + r * 0.85},${y} ${x},${y + r} ${x - r * 0.85},${y}" fill="${color}"/>`;
+    }
+    case "G": {
+      // Ringed willow burst
+      return (
+        `<circle cx="${x}" cy="${y}" r="${r * 0.86}" fill="none" stroke="${color}" stroke-width="${(r * 0.24).toFixed(1)}"/>` +
+        `<circle cx="${x}" cy="${y}" r="${r * 0.34}" fill="${color}"/>`
+      );
+    }
+    case "B": {
+      // Four-petal drop burst
+      const d = r * 0.46;
+      return (
+        `<circle cx="${x}" cy="${y - d}" r="${d}" fill="${color}"/>` +
+        `<circle cx="${x + d}" cy="${y}" r="${d}" fill="${color}"/>` +
+        `<circle cx="${x}" cy="${y + d}" r="${d}" fill="${color}"/>` +
+        `<circle cx="${x - d}" cy="${y}" r="${d}" fill="${color}"/>`
+      );
+    }
+    case "W": {
+      // Five-point star
+      const pts: string[] = [];
+      for (let i = 0; i < 10; i++) {
+        const a = (i * Math.PI) / 5 - Math.PI / 2;
+        const rad = i % 2 === 0 ? r : r * 0.45;
+        pts.push(`${(x + Math.cos(a) * rad).toFixed(1)},${(y + Math.sin(a) * rad).toFixed(1)}`);
+      }
+      return `<polygon points="${pts.join(" ")}" fill="${color}"/>`;
+    }
+  }
+}
+
+/** One radiating firework burst. */
+function fireworkBurst(cx: number, cy: number, r: number, suit: HanabiSuit): string {
+  const rays: string[] = [];
+  for (let i = 0; i < 12; i++) {
+    const a = (i * Math.PI) / 6;
+    const x1 = cx + Math.cos(a) * r * 0.34;
+    const y1 = cy + Math.sin(a) * r * 0.34;
+    const x2 = cx + Math.cos(a) * r;
+    const y2 = cy + Math.sin(a) * r;
+    rays.push(
+      `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" ` +
+        `stroke="${suit.fill}" stroke-width="${(r * 0.085).toFixed(1)}" stroke-linecap="round"/>` +
+        `<circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="${(r * 0.09).toFixed(1)}" fill="${suit.glow}"/>`,
+    );
+  }
+  return rays.join("") + hanabiEmblem(suit.key, cx, cy, r * 0.34, suit.glow);
+}
+
+const HANABI_LAYOUTS: Record<number, [number, number, number][]> = {
+  1: [[290, 410, 145]],
+  2: [
+    [290, 290, 108],
+    [290, 530, 108],
+  ],
+  3: [
+    [290, 250, 96],
+    [200, 505, 86],
+    [380, 505, 86],
+  ],
+  4: [
+    [200, 295, 86],
+    [380, 295, 86],
+    [200, 525, 86],
+    [380, 525, 86],
+  ],
+  5: [
+    [200, 260, 80],
+    [380, 260, 80],
+    [290, 410, 84],
+    [200, 560, 80],
+    [380, 560, 80],
+  ],
+};
+
+function hanabiFace(suit: HanabiSuit, rank: number): string {
+  const [w, h] = HANABI_CARD;
+  const corner = (x: number, y: number, flip: boolean) => {
+    const t = flip ? ` transform="rotate(180 ${w / 2} ${h / 2})"` : "";
+    return (
+      `<g${t}>` +
+      `<text x="${x}" y="${y}" font-family="Georgia,serif" font-size="112" font-weight="bold" ` +
+      `text-anchor="middle" fill="${suit.fill}">${rank}</text>` +
+      hanabiEmblem(suit.key, x, y + 66, 36, suit.fill) +
+      `</g>`
+    );
+  };
+  const bursts = HANABI_LAYOUTS[rank]!.map(([bx, by, br]) => fireworkBurst(bx, by, br, suit)).join("");
+  return (
+    `<rect x="6" y="6" width="${w - 12}" height="${h - 12}" rx="42" fill="${HANABI_BG}" stroke="${suit.fill}" stroke-width="14"/>` +
+    `<rect x="30" y="30" width="${w - 60}" height="${h - 60}" rx="26" fill="none" stroke="${suit.glow}" stroke-opacity="0.28" stroke-width="4"/>` +
+    bursts +
+    corner(86, 122, false) +
+    corner(86, 122, true)
+  );
+}
+
+export function hanabiSheet(): string {
+  const [w, h] = HANABI_CARD;
+  const cells: string[] = [];
+  HANABI_SUITS.forEach((suit, row) => {
+    for (let rank = 1; rank <= 5; rank++) {
+      const col = rank - 1;
+      cells.push(`<g transform="translate(${col * w} ${row * h})">${hanabiFace(suit, rank)}</g>`);
+    }
+  });
+  return svg(w * 5, h * 5, cells.join("\n"));
+}
+
+export function hanabiBack(): string {
+  const [w, h] = HANABI_CARD;
+  const cx = w / 2;
+  const cy = h / 2;
+  const rings = [200, 145, 92]
+    .map((r, i) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#e5c158" stroke-opacity="${(0.32 + i * 0.16).toFixed(2)}" stroke-width="5"/>`)
+    .join("");
+  const spokes: string[] = [];
+  for (let i = 0; i < 16; i++) {
+    const a = (i * Math.PI) / 8;
+    const x1 = cx + Math.cos(a) * 44;
+    const y1 = cy + Math.sin(a) * 44;
+    const x2 = cx + Math.cos(a) * (i % 2 === 0 ? 196 : 142);
+    const y2 = cy + Math.sin(a) * (i % 2 === 0 ? 196 : 142);
+    spokes.push(
+      `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#f0d378" stroke-width="${i % 2 === 0 ? 6 : 3}" stroke-linecap="round"/>`,
+    );
+  }
+  return svg(
+    w,
+    h,
+    `<rect x="6" y="6" width="${w - 12}" height="${h - 12}" rx="42" fill="#172038" stroke="#e5c158" stroke-width="14"/>` +
+      `<rect x="34" y="34" width="${w - 68}" height="${h - 68}" rx="26" fill="#101729" stroke="#e5c158" stroke-opacity="0.45" stroke-width="4"/>` +
+      rings +
+      spokes.join("") +
+      `<circle cx="${cx}" cy="${cy}" r="28" fill="#e5c158"/>` +
+      `<circle cx="${cx}" cy="${cy}" r="14" fill="#101729"/>`,
+  );
+}
+
+function hanabiChip(bg: string, rim: string, icon: string): string {
+  return svg(
+    200,
+    200,
+    `<circle cx="100" cy="100" r="94" fill="${bg}" stroke="${rim}" stroke-width="10"/>` +
+      `<circle cx="100" cy="100" r="74" fill="none" stroke="${rim}" stroke-opacity="0.5" stroke-width="4"/>` +
+      icon,
+  );
+}
+
+export function hanabiClueChip(): string {
+  const rays: string[] = [];
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    const x1 = 100 + Math.cos(a) * 24;
+    const y1 = 100 + Math.sin(a) * 24;
+    const x2 = 100 + Math.cos(a) * 58;
+    const y2 = 100 + Math.sin(a) * 58;
+    rays.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#f7dc84" stroke-width="10" stroke-linecap="round"/>`);
+  }
+  return hanabiChip("#225ea8", "#f0cb63", rays.join("") + `<circle cx="100" cy="100" r="18" fill="#f7dc84"/>`);
+}
+
+export function hanabiFuseChip(): string {
+  return hanabiChip(
+    "#b8322a",
+    "#f2a65a",
+    `<path d="M100,44 L116,86 L158,86 L124,114 L138,156 L100,130 L62,156 L76,114 L42,86 L84,86 Z" fill="#ffd166"/>` +
+      `<circle cx="100" cy="102" r="16" fill="#7a1c17"/>`,
+  );
+}
+
+export function hanabiCover(): string {
+  const [cw, ch] = HANABI_CARD;
+  const scale = 0.135;
+  const fan = HANABI_SUITS.map((suit, i) => {
+    const angle = (i - 2) * 14;
+    const x = 150 + (i - 2) * 28;
+    const y = 94 + Math.abs(i - 2) * 7;
+    return (
+      `<g transform="translate(${x} ${y}) rotate(${angle}) translate(${(-cw * scale) / 2} ${(-ch * scale) / 2}) scale(${scale})">` +
+      hanabiFace(suit, i + 1) +
+      `</g>`
+    );
+  }).join("\n");
+  return svg(
+    300,
+    160,
+    `<rect width="300" height="160" fill="#0d1220"/>` +
+      `<circle cx="48" cy="28" r="2" fill="#ffe580" fill-opacity="0.7"/>` +
+      `<circle cx="256" cy="34" r="2.2" fill="#8bc4ff" fill-opacity="0.7"/>` +
+      `<circle cx="222" cy="18" r="1.5" fill="#fff" fill-opacity="0.6"/>` +
+      `<circle cx="92" cy="16" r="1.6" fill="#ff8c7a" fill-opacity="0.65"/>` +
+      fan,
+  );
+}
+
+export const hanabiArt = (): Record<string, string> => ({
+  "cards.svg": hanabiSheet(),
+  "back.svg": hanabiBack(),
+  "clue.svg": hanabiClueChip(),
+  "fuse.svg": hanabiFuseChip(),
+  "cover.svg": hanabiCover(),
+});
+
 function svg(width: number, height: number, body: string): string {
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">\n` +
@@ -519,5 +752,6 @@ export function art(): Record<string, Record<string, string>> {
     hexbugs: hexbugsArt(),
     "four-in-a-row": fourInARowArt(),
     dominoes: dominoesArt(),
+    hanabi: hanabiArt(),
   };
 }

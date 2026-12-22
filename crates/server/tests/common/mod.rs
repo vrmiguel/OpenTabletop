@@ -27,7 +27,7 @@ pub fn packs_folder() -> PathBuf {
 /// Far longer than anything here takes, so a slow computer doesn't fail.
 pub const PATIENCE: Duration = Duration::from_secs(20);
 
-pub const PACKS: [(&str, &str); 9] = [
+pub const PACKS: [(&str, &str); 10] = [
     (
         "backgammon",
         include_str!("../../../script/tests/packs/backgammon.js"),
@@ -59,6 +59,10 @@ pub const PACKS: [(&str, &str); 9] = [
     (
         "goofspiel",
         include_str!("../../../script/tests/packs/goofspiel.js"),
+    ),
+    (
+        "hanabi",
+        include_str!("../../../script/tests/packs/hanabi.js"),
     ),
     (
         "hexbugs",

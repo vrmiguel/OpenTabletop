@@ -11,6 +11,7 @@ import dominoes from "../games/dominoes/game.ts";
 import fiveDice from "../games/five-dice/game.ts";
 import fourInARow from "../games/four-in-a-row/game.ts";
 import goofspiel from "../games/goofspiel/game.ts";
+import hanabi from "../games/hanabi/game.ts";
 import hexbugs from "../games/hexbugs/game.ts";
 
 export const packs = {
@@ -22,6 +23,7 @@ export const packs = {
   "five-dice": fiveDice,
   "four-in-a-row": fourInARow,
   goofspiel,
+  hanabi,
   hexbugs,
 };
 

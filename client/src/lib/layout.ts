@@ -379,21 +379,22 @@ export class Layout {
     return spots;
   }
 
-  /** A card in a hand: along its owner's edge, leaning toward them. */
   /**
-   * A card held in a hand: standing on its edge, its face toward its owner
-   * whether or not others can see it (a card nobody else knows shows its back
-   * on both sides).
+   * A card held in a hand: standing on its edge. Private hands face their owner
+   * (a card nobody else knows shows its back on both sides); outward hands
+   * (`visibility: "others"`) face the centre of the table so teammates can read them.
    */
   handSpot(zoneId: string, index: number, count: number, mine: boolean): Spot {
     const zone = this.zone(zoneId);
     const side = zone?.kind === "hand" ? this.seatSide(zone.owner) : 0;
+    const outward = zone?.kind === "hand" && zone.visibility === "others";
     const [w, d] = this.card;
     const room = this.reach * 1.6;
-    // Tiles are too thick to overlap: they stand side by side.
-    const gap = Math.min(w * (this.#tiles ? 1.1 : mine ? 0.8 : 0.45), room / Math.max(count, 1));
+    // Tiles and outward hands stand side by side so every face reads cleanly.
+    const spread = this.#tiles ? 1.1 : outward ? 1.05 : mine ? 0.8 : 0.45;
+    const gap = Math.min(w * spread, room / Math.max(count, 1));
     const offset = (index - (count - 1) / 2) * gap;
-    const tilt = mine ? 1.05 : 0.5;
+    const tilt = outward ? 1.05 : mine ? 1.05 : 0.5;
     const [x, z] = turn([offset, this.handDistance], side);
     return {
       x,
@@ -401,7 +402,7 @@ export class Layout {
       // so they overlap left to right.
       y: (Math.sin(tilt) * d) / 2 + 0.2 + index * 0.01,
       z,
-      yaw: yawOf(side),
+      yaw: yawOf(outward && !mine ? side + 180 : side),
       tilt,
       faceUp: true,
     };
@@ -480,7 +481,7 @@ export class Layout {
       const [lx, lz] = turn([x, z], -side);
       if (lz > this.handDistance - this.card[1] * 0.8) {
         const [w] = this.card;
-        const gap = Math.min(w * (this.#tiles ? 1.1 : 0.8), (this.reach * 1.6) / Math.max(handCount, 1));
+        const gap = Math.min(w * (this.#tiles ? 1.1 : zone.visibility === "others" ? 1.05 : 0.8), (this.reach * 1.6) / Math.max(handCount, 1));
         const index = Math.round(lx / gap + (handCount - 1) / 2);
         return { zone: id, index: Math.min(Math.max(index, 0), Math.max(handCount - 1, 0)) };
       }

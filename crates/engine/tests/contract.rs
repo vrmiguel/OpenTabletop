@@ -1038,3 +1038,91 @@ fn a_broken_setup_is_reported() {
         );
     }
 }
+
+#[test]
+fn an_outward_hand_hides_faces_from_its_owner_and_shows_them_to_others() {
+    let m = json!({
+        "id": "org.tabletop.outward", "name": "Outward", "version": "0.0.0", "sdk": 0,
+        "seats": [
+            {"id": "a", "name": "A", "color": "#f00", "side": 0},
+            {"id": "b", "name": "B", "color": "#00f", "side": 180}
+        ],
+        "assets": {"cards": {"kind": "cardSheet", "path": "cards.png", "cols": 2, "rows": 1, "back": "back.png"}},
+        "prototypes": {
+            "x": {"appearance": {"shape": "card", "size": [6, 9], "sheet": "cards", "index": 0}},
+            "y": {"appearance": {"shape": "card", "size": [6, 9], "sheet": "cards", "index": 1}}
+        },
+        "zones": {
+            "deck": {"kind": "pile", "at": [10, 0], "faces": "down"},
+            "hand-a": {"kind": "hand", "owner": "a", "visibility": "others"}
+        }
+    });
+    struct OutwardRules;
+    impl Rules for OutwardRules {
+        fn setup(&self, ctx: &mut SetupCtx<'_>) -> Result<Value, HookError> {
+            let t = ctx.table_mut();
+            let none = SpawnOptions::default();
+            t.spawn("x", &Location::zone_of("deck"), &none)?;
+            t.spawn("x", &Location::zone_of("hand-a"), &none)?;
+            t.spawn("y", &Location::zone_of("hand-a"), &none)?;
+            ctx.set_active(&["a"])?;
+            Ok(json!({}))
+        }
+        fn handle(&self, _intent: &Intent, ctx: &mut HandleCtx<'_>) -> Result<(), HookError> {
+            ctx.perform()?;
+            ctx.provisional()
+        }
+    }
+    let mut r = Room::new(
+        Arc::new(Manifest::from_json(&m.to_string()).unwrap()),
+        Some(Box::new(OutwardRules)),
+        RoomConfig::default(),
+    )
+    .unwrap();
+    let hand = pile(&r, "hand-a");
+    let (one, two) = (hand[0], hand[1]);
+
+    let owner_view: Vec<_> = r
+        .view(Some("a"))
+        .into_iter()
+        .filter(|o| o.location.zone() == Some("hand-a"))
+        .collect();
+    assert!(owner_view.iter().all(|o| o.proto.is_none()));
+    assert!(
+        owner_view
+            .iter()
+            .all(|o| matches!(o.location, Location::Index { .. }))
+    );
+
+    for viewer in [Some("b"), None] {
+        let seen: Vec<_> = r
+            .view(viewer)
+            .into_iter()
+            .filter(|o| o.location.zone() == Some("hand-a"))
+            .collect();
+        let mut protos: Vec<_> = seen.iter().filter_map(|o| o.proto.as_deref()).collect();
+        protos.sort();
+        assert_eq!(protos, ["x", "y"]);
+        assert!(
+            seen.iter()
+                .all(|o| matches!(o.location, Location::Index { .. }))
+        );
+    }
+
+    // Drawing into an outward hand reveals to teammates (seals undo) without
+    // scrambling existing cards' aliases for them.
+    let before = (
+        r.alias_of(Some("b"), one).unwrap().to_owned(),
+        r.alias_of(Some("b"), two).unwrap().to_owned(),
+    );
+    let deck_top = top(&r, "deck");
+    accepted(mv(&mut r, "a", deck_top, Location::zone_of("hand-a")));
+    assert!(!r.can_undo("a"));
+    assert_eq!(
+        (
+            r.alias_of(Some("b"), one).unwrap(),
+            r.alias_of(Some("b"), two).unwrap()
+        ),
+        (before.0.as_str(), before.1.as_str())
+    );
+}

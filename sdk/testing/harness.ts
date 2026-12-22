@@ -208,7 +208,7 @@ class Store implements Table<Names> {
     if (!o.faceUp) return false;
     if (o.where.kind !== "list") return true;
     const z = this.zone(o.where.zone);
-    if (z.kind === "hand") return seat === z.owner;
+    if (z.kind === "hand") return (z.visibility ?? "owner") === "others" ? seat !== z.owner : seat === z.owner;
     if (z.kind === "grid") return true;
     return (z.visibility ?? "public") === "public" || (seat !== null && o.owner === seat);
   }
@@ -286,7 +286,7 @@ class Store implements Table<Names> {
       // place you took a card from, could give it away.
       if (o.where.kind === "list") {
         const z = this.zone(o.where.zone);
-        if (z.kind === "hand" && z.owner !== seat) s = { ...s, location: { zone: o.where.zone } };
+        if (z.kind === "hand" && (z.visibility ?? "owner") === "owner" && z.owner !== seat) s = { ...s, location: { zone: o.where.zone } };
       }
       return hidden(o) ? { ...s, proto: null, state: null, value: null } : s;
     }, hidden);
@@ -601,7 +601,7 @@ export function harness<const M extends Manifest, S extends JsonObject>(game: Ga
       for (const o of store.objs.values()) {
         if (o.where.kind !== "list") continue;
         const z = store.zone(o.where.zone);
-        if (z.kind === "hand" && z.owner !== v) inHands.set(o.id, o.where.zone);
+        if (z.kind === "hand" && (z.visibility ?? "owner") === "owner" && z.owner !== v) inHands.set(o.id, o.where.zone);
       }
       const was = wasInHands.get(v)!;
       const entered = new Set([...inHands].filter(([id, zone]) => was.get(id) !== zone).map(([, zone]) => zone));

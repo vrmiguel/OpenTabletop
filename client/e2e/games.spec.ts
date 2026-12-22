@@ -173,4 +173,41 @@ test("Five Dice: roll with the button, keep a die, roll with R", async ({ table 
   expect((await mover.thing(die.id)).value).toBe(kept);
 });
 
+test("Hanabi: hands face outward, clue spends a token, next player plays a card", async ({ table }) => {
+  const players = await table.sitDown("Hanabi");
+  for (const p of players) {
+    const me = (await p.probe()).viewer!;
+    const mine = inZone(await p.things(), `hand-${me}`);
+    const theirs = (await p.things()).filter(
+      (t) => "zone" in t.location && t.location.zone.startsWith("hand-") && t.location.zone !== `hand-${me}`,
+    );
+    expect(mine.length).toBe(5);
+    expect(mine.every((c) => c.proto === null)).toBe(true);
+    expect(theirs.length).toBe(5);
+    expect(theirs.every((c) => c.proto !== null)).toBe(true);
+  }
+
+  // Active player gives a clue using the clue bar.
+  const first = await whoseTurn(players);
+  const second = other(players, first);
+  await first.page.locator("button", { hasText: /^(Red|Yellow|Green|Blue|White)$/ }).first().click();
+  await expect(first.log.first()).toContainText(/tells Player/);
+  await expect(second.page.locator(".status.mine")).toBeVisible();
+
+  // Next player plays a card from their hand onto the play pile.
+  const secondSeat = (await second.probe()).viewer!;
+  const card = inZone(await second.things(), `hand-${secondSeat}`)[0]!;
+  const markers = await second.markersFor(card.id);
+  const playMarker = markers.find((m) => "zone" in m.location && m.location.zone === "play");
+  expect(playMarker, "play marker shown").toBeTruthy();
+  await second.clickMarker(playMarker!);
+  await expect(first.page.locator(".status.mine")).toBeVisible();
+  await expect
+    .poll(async () => {
+      const moved = (await second.things()).find((t) => t.id === card.id);
+      return moved && "zone" in moved.location ? moved.location.zone : null;
+    })
+    .not.toBe(`hand-${secondSeat}`);
+});
+
 const row = (t: Thing) => ("cell" in t.location ? t.location.cell.row : -1);

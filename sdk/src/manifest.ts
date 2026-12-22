@@ -210,13 +210,22 @@ export interface PileZone extends ZoneBase {
 }
 
 /**
- * A seat's private hand, shown along that seat's table edge. Objects arrive face
- * up; their faces are visible to the hand's owner only. Any object in it can be
+ * Who can see the faces and order of a hand. "owner" (the default): only the
+ * hand's owner. "others": everyone except its owner (teammates and spectators),
+ * as in Hanabi.
+ */
+export type HandVisibility = "owner" | "others";
+
+/**
+ * A seat's hand, shown along that seat's table edge. Objects arrive face up;
+ * `visibility` decides who sees their faces and order. Any object in it can be
  * taken, and its owner may reorder it freely, without the rules being asked.
  */
 export interface HandZone {
   readonly kind: "hand";
   readonly owner: string;
+  /** Default "owner". */
+  readonly visibility?: HandVisibility;
   /**
    * Who may take from this hand. "owner" (the default): only its owner. "rules":
    * anyone, and the rules decide (Old Maid: your left neighbour, on your turn);

@@ -7,7 +7,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::location::{Cell, Location, ObjectId};
-use crate::manifest::{Faces, Manifest, Prototype, Visibility, Zone};
+use crate::manifest::{Faces, HandVisibility, Manifest, Prototype, Visibility, Zone};
 use crate::rng::Rng;
 
 /// A command that makes no sense: a bug in the pack, never a player's mistake
@@ -271,14 +271,18 @@ impl Table {
         }
     }
 
-    /// Where `viewer` sees the object. A hand's order is its owner's business:
-    /// anyone else sees only that an object is in the hand, not where. Otherwise
-    /// sorting your hand, or the place you took a card from, could give it away.
+    /// Where `viewer` sees the object. A private hand's order is its owner's
+    /// business: anyone else sees only that an object is in the hand, not where.
+    /// Otherwise sorting your hand, or the place you took a card from, could give
+    /// it away. Outward hands (`visibility: "others"`) show their order to all.
     fn location_for(&self, o: &Obj, viewer: &Viewer) -> Location {
         match (&o.place, viewer) {
             (_, Viewer::Everything) => self.location(o),
             (Place::List { zone }, viewer) => match &self.manifest.zones[zone] {
-                Zone::Hand(h) if *viewer != Viewer::Seat(h.owner.clone()) => {
+                Zone::Hand(h)
+                    if h.visibility == HandVisibility::Owner
+                        && *viewer != Viewer::Seat(h.owner.clone()) =>
+                {
                     Location::Zone { zone: zone.clone() }
                 }
                 _ => self.location(o),
@@ -306,7 +310,12 @@ impl Table {
             _ => None,
         };
         let visibility = match &self.manifest.zones[zone] {
-            Zone::Hand(h) => return seat == Some(h.owner.as_str()),
+            Zone::Hand(h) => {
+                return match h.visibility {
+                    HandVisibility::Owner => seat == Some(h.owner.as_str()),
+                    HandVisibility::Others => seat != Some(h.owner.as_str()),
+                };
+            }
             Zone::Pile(p) => p.visibility,
             Zone::Area(a) => a.visibility,
             Zone::Grid(_) => Visibility::Public,

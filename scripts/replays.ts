@@ -35,6 +35,8 @@ export const scenarios: Scenario[] = [
   { name: "hexbugs-sandbox", pack: "hexbugs", seed: 7, enforce: false, steps: 40 },
   { name: "four-in-a-row", pack: "four-in-a-row", seed: 9, steps: 120 },
   { name: "dominoes", pack: "dominoes", seed: 3, steps: 150 },
+  { name: "arcana", pack: "arcana", seed: 5, seats: ["p1", "p2"], steps: 200 },
+  { name: "arcana-stacking", pack: "arcana", seed: 11, seats: ["p1", "p2", "p3"], options: { stacking: "on" }, steps: 200 },
 ];
 
 /** What a step does. Actions are as a client sends them: no `from`. */

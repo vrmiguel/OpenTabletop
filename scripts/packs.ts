@@ -3,6 +3,7 @@
 // script, as the server will load it.
 
 import { buildSync } from "esbuild";
+import arcana from "../games/arcana/game.ts";
 import backgammon from "../games/backgammon/game.ts";
 import checkers from "../games/checkers/game.ts";
 import chess from "../games/chess/game.ts";
@@ -14,6 +15,7 @@ import goofspiel from "../games/goofspiel/game.ts";
 import hexbugs from "../games/hexbugs/game.ts";
 
 export const packs = {
+  arcana,
   backgammon,
   checkers,
   chess,

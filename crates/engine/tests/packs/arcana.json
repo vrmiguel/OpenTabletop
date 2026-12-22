@@ -1,0 +1,692 @@
+{
+  "id": "org.tabletop.arcana",
+  "name": "Arcana",
+  "about": "Tarot-themed shedding game, plays like Uno.",
+  "version": "0.1.0",
+  "sdk": 0,
+  "seats": [
+    {
+      "id": "p1",
+      "name": "Player 1",
+      "color": "#c9382e",
+      "side": 0
+    },
+    {
+      "id": "p2",
+      "name": "Player 2",
+      "color": "#2b6cb8",
+      "side": 180
+    },
+    {
+      "id": "p3",
+      "name": "Player 3",
+      "color": "#28895a",
+      "side": 90
+    },
+    {
+      "id": "p4",
+      "name": "Player 4",
+      "color": "#d49b24",
+      "side": 270
+    }
+  ],
+  "minPlayers": 2,
+  "options": {
+    "stacking": {
+      "label": "Draw stacking",
+      "choices": [
+        "off",
+        "on"
+      ],
+      "default": "off"
+    }
+  },
+  "assets": {
+    "faces": {
+      "kind": "cardSheet",
+      "path": "cards.svg",
+      "cols": 9,
+      "rows": 6,
+      "count": 54,
+      "back": "back"
+    },
+    "back": {
+      "kind": "image",
+      "path": "back.svg"
+    },
+    "cover": {
+      "kind": "image",
+      "path": "cover.svg"
+    }
+  },
+  "prototypes": {
+    "W_0": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 0
+      }
+    },
+    "W_1": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 1
+      }
+    },
+    "W_2": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 2
+      }
+    },
+    "W_3": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 3
+      }
+    },
+    "W_4": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 4
+      }
+    },
+    "W_5": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 5
+      }
+    },
+    "W_6": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 6
+      }
+    },
+    "W_7": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 7
+      }
+    },
+    "W_8": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 8
+      }
+    },
+    "W_9": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 9
+      }
+    },
+    "W_SKIP": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 10
+      }
+    },
+    "W_REV": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 11
+      }
+    },
+    "W_D2": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 12
+      }
+    },
+    "C_0": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 13
+      }
+    },
+    "C_1": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 14
+      }
+    },
+    "C_2": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 15
+      }
+    },
+    "C_3": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 16
+      }
+    },
+    "C_4": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 17
+      }
+    },
+    "C_5": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 18
+      }
+    },
+    "C_6": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 19
+      }
+    },
+    "C_7": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 20
+      }
+    },
+    "C_8": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 21
+      }
+    },
+    "C_9": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 22
+      }
+    },
+    "C_SKIP": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 23
+      }
+    },
+    "C_REV": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 24
+      }
+    },
+    "C_D2": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 25
+      }
+    },
+    "S_0": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 26
+      }
+    },
+    "S_1": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 27
+      }
+    },
+    "S_2": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 28
+      }
+    },
+    "S_3": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 29
+      }
+    },
+    "S_4": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 30
+      }
+    },
+    "S_5": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 31
+      }
+    },
+    "S_6": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 32
+      }
+    },
+    "S_7": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 33
+      }
+    },
+    "S_8": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 34
+      }
+    },
+    "S_9": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 35
+      }
+    },
+    "S_SKIP": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 36
+      }
+    },
+    "S_REV": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 37
+      }
+    },
+    "S_D2": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 38
+      }
+    },
+    "P_0": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 39
+      }
+    },
+    "P_1": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 40
+      }
+    },
+    "P_2": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 41
+      }
+    },
+    "P_3": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 42
+      }
+    },
+    "P_4": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 43
+      }
+    },
+    "P_5": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 44
+      }
+    },
+    "P_6": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 45
+      }
+    },
+    "P_7": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 46
+      }
+    },
+    "P_8": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 47
+      }
+    },
+    "P_9": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 48
+      }
+    },
+    "P_SKIP": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 49
+      }
+    },
+    "P_REV": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 50
+      }
+    },
+    "P_D2": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 51
+      }
+    },
+    "WILD": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 52
+      }
+    },
+    "W4": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          9.6
+        ],
+        "sheet": "faces",
+        "index": 53
+      }
+    }
+  },
+  "zones": {
+    "stock": {
+      "kind": "pile",
+      "at": [
+        -5,
+        0
+      ],
+      "faces": "down"
+    },
+    "discard": {
+      "kind": "pile",
+      "at": [
+        5,
+        0
+      ],
+      "faces": "up"
+    },
+    "hand-p1": {
+      "kind": "hand",
+      "owner": "p1"
+    },
+    "hand-p2": {
+      "kind": "hand",
+      "owner": "p2"
+    },
+    "hand-p3": {
+      "kind": "hand",
+      "owner": "p3"
+    },
+    "hand-p4": {
+      "kind": "hand",
+      "owner": "p4"
+    }
+  }
+}

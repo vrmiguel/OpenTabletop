@@ -497,6 +497,309 @@ export const dominoesArt = (): Record<string, string> => ({
   "back.svg": dominoBack(),
 });
 
+// ---------------------------------------------------------------- arcana
+
+const ARCANA_CARD = [400, 660] as const;
+const ARCANA_PAPER = "#f4ecd8";
+const ARCANA_NIGHT = "#151426";
+const ARCANA_GOLD = "#b89242";
+const ARCANA_GOLD_LIGHT = "#e8cb7b";
+
+const ARCANA_SUITS = [
+  { key: "W", name: "WANDS", color: "#b82924", tint: "#f0d2cd", accent: "#e86a42" },
+  { key: "C", name: "CUPS", color: "#1f5c9e", tint: "#d4e2f0", accent: "#5a9bd4" },
+  { key: "S", name: "SWORDS", color: "#1d7849", tint: "#d2e8dc", accent: "#4bb07a" },
+  { key: "P", name: "PENTACLES", color: "#b07412", tint: "#efe2c0", accent: "#e2b24a" },
+] as const;
+type ArcanaSuit = (typeof ARCANA_SUITS)[number];
+
+/** Distinct Minor Arcana suit silhouette centred at (cx, cy) within radius r. */
+function arcanaEmblem(suit: ArcanaSuit["key"], cx: number, cy: number, r: number, color: string): string {
+  switch (suit) {
+    case "W": {
+      // Flame staff / wand
+      return (
+        `<rect x="${(cx - r * 0.14).toFixed(1)}" y="${(cy - r * 0.15).toFixed(1)}" width="${(r * 0.28).toFixed(1)}" height="${(r * 1.1).toFixed(1)}" rx="${(r * 0.1).toFixed(1)}" fill="${color}"/>` +
+        `<path d="M${cx},${(cy - r * 1.0).toFixed(1)} C${(cx + r * 0.55).toFixed(1)},${(cy - r * 0.45).toFixed(1)} ${(cx + r * 0.5).toFixed(1)},${(cy + r * 0.05).toFixed(1)} ${cx},${(cy + r * 0.02).toFixed(1)} C${(cx - r * 0.5).toFixed(1)},${(cy + r * 0.05).toFixed(1)} ${(cx - r * 0.55).toFixed(1)},${(cy - r * 0.45).toFixed(1)} ${cx},${(cy - r * 1.0).toFixed(1)} Z" fill="${color}"/>` +
+        `<circle cx="${cx}" cy="${(cy - r * 0.3).toFixed(1)}" r="${(r * 0.16).toFixed(1)}" fill="${ARCANA_PAPER}"/>`
+      );
+    }
+    case "C": {
+      // Chalice / cup
+      return (
+        `<path d="M${(cx - r * 0.68).toFixed(1)},${(cy - r * 0.72).toFixed(1)} L${(cx + r * 0.68).toFixed(1)},${(cy - r * 0.72).toFixed(1)} C${(cx + r * 0.62).toFixed(1)},${(cy + r * 0.1).toFixed(1)} ${(cx + r * 0.24).toFixed(1)},${(cy + r * 0.22).toFixed(1)} ${(cx + r * 0.14).toFixed(1)},${(cy + r * 0.28).toFixed(1)} L${(cx + r * 0.14).toFixed(1)},${(cy + r * 0.66).toFixed(1)} L${(cx + r * 0.52).toFixed(1)},${(cy + r * 0.84).toFixed(1)} L${(cx - r * 0.52).toFixed(1)},${(cy + r * 0.84).toFixed(1)} L${(cx - r * 0.14).toFixed(1)},${(cy + r * 0.66).toFixed(1)} L${(cx - r * 0.14).toFixed(1)},${(cy + r * 0.28).toFixed(1)} C${(cx - r * 0.24).toFixed(1)},${(cy + r * 0.22).toFixed(1)} ${(cx - r * 0.62).toFixed(1)},${(cy + r * 0.1).toFixed(1)} ${(cx - r * 0.68).toFixed(1)},${(cy - r * 0.72).toFixed(1)} Z" fill="${color}"/>` +
+        `<ellipse cx="${cx}" cy="${(cy - r * 0.56).toFixed(1)}" rx="${(r * 0.48).toFixed(1)}" ry="${(r * 0.12).toFixed(1)}" fill="${ARCANA_PAPER}" fill-opacity="0.55"/>`
+      );
+    }
+    case "S": {
+      // Upright sword
+      return (
+        `<path d="M${cx},${(cy - r * 0.96).toFixed(1)} L${(cx + r * 0.22).toFixed(1)},${(cy - r * 0.5).toFixed(1)} L${(cx + r * 0.16).toFixed(1)},${(cy + r * 0.34).toFixed(1)} L${(cx - r * 0.16).toFixed(1)},${(cy + r * 0.34).toFixed(1)} L${(cx - r * 0.22).toFixed(1)},${(cy - r * 0.5).toFixed(1)} Z" fill="${color}"/>` +
+        `<rect x="${(cx - r * 0.56).toFixed(1)}" y="${(cy + r * 0.3).toFixed(1)}" width="${(r * 1.12).toFixed(1)}" height="${(r * 0.18).toFixed(1)}" rx="${(r * 0.06).toFixed(1)}" fill="${color}"/>` +
+        `<rect x="${(cx - r * 0.1).toFixed(1)}" y="${(cy + r * 0.46).toFixed(1)}" width="${(r * 0.2).toFixed(1)}" height="${(r * 0.36).toFixed(1)}" fill="${color}"/>` +
+        `<circle cx="${cx}" cy="${(cy + r * 0.88).toFixed(1)}" r="${(r * 0.14).toFixed(1)}" fill="${color}"/>`
+      );
+    }
+    case "P": {
+      // Five-pointed coin / pentacle
+      const pts: string[] = [];
+      for (let i = 0; i < 10; i++) {
+        const a = (i * Math.PI) / 5 - Math.PI / 2;
+        const rad = i % 2 === 0 ? r * 0.62 : r * 0.27;
+        pts.push(`${(cx + Math.cos(a) * rad).toFixed(1)},${(cy + Math.sin(a) * rad).toFixed(1)}`);
+      }
+      return (
+        `<circle cx="${cx}" cy="${cy}" r="${(r * 0.84).toFixed(1)}" fill="${color}"/>` +
+        `<circle cx="${cx}" cy="${cy}" r="${(r * 0.68).toFixed(1)}" fill="none" stroke="${ARCANA_PAPER}" stroke-width="${(r * 0.07).toFixed(1)}"/>` +
+        `<polygon points="${pts.join(" ")}" fill="${ARCANA_PAPER}"/>`
+      );
+    }
+  }
+}
+
+function arcanaFrame(bg: string, border: string, inner: string): string {
+  const [w, h] = ARCANA_CARD;
+  return (
+    `<rect x="6" y="6" width="${w - 12}" height="${h - 12}" rx="28" fill="${bg}" stroke="${border}" stroke-width="10"/>` +
+    `<rect x="22" y="22" width="${w - 44}" height="${h - 44}" rx="18" fill="none" stroke="${ARCANA_GOLD}" stroke-width="3.5"/>` +
+    `<rect x="30" y="30" width="${w - 60}" height="${h - 60}" rx="14" fill="none" stroke="${border}" stroke-opacity="0.35" stroke-width="1.5"/>` +
+    inner
+  );
+}
+
+function arcanaArch(cx: number, cy: number, rx: number, topY: number, botY: number, fill: string, stroke: string): string {
+  const d =
+    `M${cx - rx},${botY} L${cx - rx},${topY + rx} A${rx},${rx} 0 0,1 ${cx + rx},${topY + rx} L${cx + rx},${botY} Z`;
+  return `<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="4"/>`;
+}
+
+function arcanaMinorCorner(label: string, suit: ArcanaSuit, flip: boolean): string {
+  const [w, h] = ARCANA_CARD;
+  const t = flip ? ` transform="rotate(180 ${w / 2} ${h / 2})"` : "";
+  const underline =
+    label === "6" || label === "9"
+      ? `<line x1="56" y1="114" x2="96" y2="114" stroke="${suit.color}" stroke-width="5" stroke-linecap="round"/>`
+      : "";
+  return (
+    `<g${t}>` +
+    `<text x="76" y="104" font-family="Georgia,serif" font-size="68" font-weight="bold" text-anchor="middle" fill="${suit.color}">${label}</text>` +
+    underline +
+    arcanaEmblem(suit.key, 76, 148, 26, suit.color) +
+    `</g>`
+  );
+}
+
+function arcanaSpecialArt(rank: "SKIP" | "REV" | "D2", suit: ArcanaSuit): string {
+  const cx = 200;
+  const cy = 320;
+  if (rank === "SKIP") {
+    // The Hermit: glowing lantern inside a hooded arch
+    return (
+      `<path d="M128,430 C134,260 162,210 200,200 C238,210 266,260 272,430 Z" fill="${suit.color}" fill-opacity="0.18"/>` +
+      `<circle cx="${cx}" cy="296" r="56" fill="${suit.accent}" fill-opacity="0.32"/>` +
+      `<polygon points="200,248 232,278 220,336 180,336 168,278" fill="${ARCANA_GOLD_LIGHT}" stroke="${suit.color}" stroke-width="5"/>` +
+      `<circle cx="${cx}" cy="294" r="14" fill="#fff"/>` +
+      `<line x1="${cx}" y1="226" x2="${cx}" y2="248" stroke="${suit.color}" stroke-width="5"/>` +
+      `<circle cx="${cx}" cy="222" r="7" fill="none" stroke="${suit.color}" stroke-width="4"/>` +
+      `<line x1="150" y1="380" x2="250" y2="380" stroke="${suit.color}" stroke-width="5"/>` +
+      `<text x="${cx}" y="424" font-family="Georgia,serif" font-size="24" font-weight="bold" text-anchor="middle" fill="${suit.color}" letter-spacing="2">SKIP</text>`
+    );
+  }
+  if (rank === "REV") {
+    // Wheel of Fortune: 8-spoke wheel with curved arrows
+    const spokes = Array.from({ length: 8 }, (_, i) => {
+      const a = (i * Math.PI) / 4;
+      return `<line x1="${(cx + Math.cos(a) * 20).toFixed(1)}" y1="${(cy + Math.sin(a) * 20).toFixed(1)}" x2="${(cx + Math.cos(a) * 76).toFixed(1)}" y2="${(cy + Math.sin(a) * 76).toFixed(1)}" stroke="${suit.color}" stroke-width="5"/>`;
+    }).join("");
+    return (
+      `<circle cx="${cx}" cy="${cy}" r="88" fill="none" stroke="${ARCANA_GOLD}" stroke-width="6"/>` +
+      `<circle cx="${cx}" cy="${cy}" r="76" fill="${ARCANA_PAPER}" stroke="${suit.color}" stroke-width="7"/>` +
+      spokes +
+      `<circle cx="${cx}" cy="${cy}" r="20" fill="${suit.color}"/>` +
+      `<circle cx="${cx}" cy="${cy}" r="8" fill="${ARCANA_GOLD_LIGHT}"/>` +
+      `<path d="M124,264 A96,96 0 0,1 268,256" fill="none" stroke="${suit.color}" stroke-width="6" stroke-linecap="round"/>` +
+      `<polygon points="274,264 252,258 266,242" fill="${suit.color}"/>` +
+      `<path d="M276,376 A96,96 0 0,1 132,384" fill="none" stroke="${suit.color}" stroke-width="6" stroke-linecap="round"/>` +
+      `<polygon points="126,376 148,382 134,398" fill="${suit.color}"/>` +
+      `<text x="${cx}" y="446" font-family="Georgia,serif" font-size="22" font-weight="bold" text-anchor="middle" fill="${suit.color}" letter-spacing="1.5">REVERSE</text>`
+    );
+  }
+  // The Tower (+2): tall tower struck by golden lightning
+  return (
+    `<path d="M132,206 L166,260 L144,268 L184,322" fill="none" stroke="#e2a420" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>` +
+    `<rect x="164" y="254" width="72" height="148" fill="${suit.color}" rx="4"/>` +
+    `<polygon points="154,254 166,222 184,222 184,240 194,240 194,222 206,222 206,240 216,240 216,222 234,222 246,254" fill="${suit.color}"/>` +
+    `<rect x="186" y="278" width="28" height="36" rx="14" fill="${ARCANA_PAPER}"/>` +
+    `<rect x="186" y="346" width="28" height="56" rx="14" fill="${ARCANA_GOLD_LIGHT}"/>` +
+    `<text x="${cx}" y="444" font-family="Georgia,serif" font-size="34" font-weight="bold" text-anchor="middle" fill="${suit.color}">+2</text>`
+  );
+}
+
+function arcanaMinorFace(suit: ArcanaSuit, rank: string): string {
+  const isSpecial = rank === "SKIP" || rank === "REV" || rank === "D2";
+  const badge = rank === "SKIP" ? "⊘" : rank === "REV" ? "⇄" : rank === "D2" ? "+2" : rank;
+  const title =
+    rank === "SKIP"
+      ? "THE HERMIT"
+      : rank === "REV"
+        ? "WHEEL OF FORTUNE"
+        : rank === "D2"
+          ? "THE TOWER"
+          : `${rank} · ${suit.name}`;
+  const center = isSpecial
+    ? arcanaSpecialArt(rank, suit)
+    : arcanaEmblem(suit.key, 200, 290, 62, suit.color) +
+      `<text x="200" y="424" font-family="Georgia,serif" font-size="112" font-weight="bold" text-anchor="middle" fill="${suit.color}">${rank}</text>`;
+  const titleSize = rank === "REV" ? 17 : 22;
+  const titleTracking = rank === "REV" ? 0.8 : 1.5;
+  const body =
+    arcanaArch(200, 320, 128, 120, 492, suit.tint, ARCANA_GOLD) +
+    center +
+    `<rect x="64" y="510" width="272" height="44" rx="8" fill="${suit.color}"/>` +
+    `<text x="200" y="539" font-family="Georgia,serif" font-size="${titleSize}" font-weight="bold" text-anchor="middle" fill="${ARCANA_PAPER}" letter-spacing="${titleTracking}">${title}</text>` +
+    arcanaMinorCorner(badge, suit, false) +
+    arcanaMinorCorner(badge, suit, true);
+  return arcanaFrame(ARCANA_PAPER, suit.color, body);
+}
+
+function arcanaMajorFace(kind: "WILD" | "W4"): string {
+  const cx = 200;
+  const rays = Array.from({ length: 16 }, (_, i) => {
+    const a = (i * Math.PI) / 8;
+    const len = i % 2 === 0 ? 118 : 84;
+    return `<line x1="${(cx + Math.cos(a) * 44).toFixed(1)}" y1="${(300 + Math.sin(a) * 44).toFixed(1)}" x2="${(cx + Math.cos(a) * len).toFixed(1)}" y2="${(300 + Math.sin(a) * len).toFixed(1)}" stroke="${ARCANA_GOLD_LIGHT}" stroke-width="${i % 2 === 0 ? 4 : 2}"/>`;
+  }).join("");
+
+  if (kind === "WILD") {
+    // The Fool: four-suit celestial rose on midnight indigo
+    const petals = ARCANA_SUITS.map((s, i) => {
+      const a = (i * Math.PI) / 2 - Math.PI / 4;
+      const px = cx + Math.cos(a) * 64;
+      const py = 300 + Math.sin(a) * 64;
+      return `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="34" fill="${s.color}" stroke="${ARCANA_GOLD_LIGHT}" stroke-width="4"/>`;
+    }).join("");
+    const icons = ARCANA_SUITS.map((s, i) => {
+      const a = (i * Math.PI) / 2 - Math.PI / 4;
+      return arcanaEmblem(s.key, cx + Math.cos(a) * 64, 300 + Math.sin(a) * 64, 18, ARCANA_PAPER);
+    }).join("");
+    const body =
+      arcanaArch(200, 320, 128, 114, 494, "#221f3d", ARCANA_GOLD_LIGHT) +
+      rays +
+      petals +
+      icons +
+      `<circle cx="${cx}" cy="300" r="24" fill="${ARCANA_GOLD_LIGHT}" stroke="${ARCANA_NIGHT}" stroke-width="4"/>` +
+      `<text x="200" y="92" font-family="Georgia,serif" font-size="38" font-weight="bold" text-anchor="middle" fill="${ARCANA_GOLD_LIGHT}" letter-spacing="4">WILD</text>` +
+      `<rect x="64" y="510" width="272" height="46" rx="8" fill="${ARCANA_GOLD}"/>` +
+      `<text x="200" y="542" font-family="Georgia,serif" font-size="25" font-weight="bold" text-anchor="middle" fill="${ARCANA_NIGHT}" letter-spacing="3">THE FOOL</text>`;
+    return arcanaFrame(ARCANA_NIGHT, ARCANA_GOLD_LIGHT, body);
+  }
+
+  // Death (+4): golden eclipse framed by all four suit gems
+  const gems = ARCANA_SUITS.map((s, i) => {
+    const x = 110 + i * 60;
+    return `<circle cx="${x}" cy="446" r="18" fill="${s.color}" stroke="${ARCANA_GOLD_LIGHT}" stroke-width="3"/>`;
+  }).join("");
+  const body =
+    arcanaArch(200, 320, 128, 114, 494, "#1e162c", ARCANA_GOLD_LIGHT) +
+    rays +
+    `<circle cx="${cx}" cy="296" r="72" fill="${ARCANA_GOLD_LIGHT}"/>` +
+    `<circle cx="${cx + 16}" cy="288" r="64" fill="#1e162c"/>` +
+    `<text x="${cx}" y="316" font-family="Georgia,serif" font-size="68" font-weight="bold" text-anchor="middle" fill="${ARCANA_GOLD_LIGHT}">+4</text>` +
+    gems +
+    `<text x="74" y="102" font-family="Georgia,serif" font-size="52" font-weight="bold" text-anchor="middle" fill="${ARCANA_GOLD_LIGHT}">+4</text>` +
+    `<text x="326" y="608" font-family="Georgia,serif" font-size="52" font-weight="bold" text-anchor="middle" fill="${ARCANA_GOLD_LIGHT}" transform="rotate(180 326 590)">+4</text>` +
+    `<rect x="64" y="510" width="272" height="46" rx="8" fill="${ARCANA_GOLD}"/>` +
+    `<text x="200" y="542" font-family="Georgia,serif" font-size="25" font-weight="bold" text-anchor="middle" fill="${ARCANA_NIGHT}" letter-spacing="3">DEATH</text>`;
+  return arcanaFrame(ARCANA_NIGHT, ARCANA_GOLD_LIGHT, body);
+}
+
+export function arcanaSheet(): string {
+  const [w, h] = ARCANA_CARD;
+  const ranks = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "SKIP", "REV", "D2"] as const;
+  const faces: string[] = [];
+  for (const suit of ARCANA_SUITS) {
+    for (const rank of ranks) faces.push(arcanaMinorFace(suit, rank));
+  }
+  faces.push(arcanaMajorFace("WILD"), arcanaMajorFace("W4"));
+  const cols = 9;
+  const rows = 6;
+  const cells = faces.map((f, i) => `<g transform="translate(${(i % cols) * w} ${Math.floor(i / cols) * h})">${f}</g>`);
+  return svg(w * cols, h * rows, cells.join("\n"));
+}
+
+export function arcanaBack(): string {
+  const [w, h] = ARCANA_CARD;
+  const cx = w / 2;
+  const cy = h / 2;
+  const rays = Array.from({ length: 16 }, (_, i) => {
+    const a = (i * Math.PI) / 8;
+    const len = i % 2 === 0 ? 112 : 76;
+    return `<line x1="${(cx + Math.cos(a) * 32).toFixed(1)}" y1="${(cy + Math.sin(a) * 32).toFixed(1)}" x2="${(cx + Math.cos(a) * len).toFixed(1)}" y2="${(cy + Math.sin(a) * len).toFixed(1)}" stroke="${ARCANA_GOLD_LIGHT}" stroke-width="${i % 2 === 0 ? 5 : 2.5}" stroke-linecap="round"/>`;
+  }).join("");
+  const crescent = (y: number, flip: boolean) => {
+    const dy = flip ? 12 : -12;
+    return (
+      `<circle cx="${cx}" cy="${y}" r="30" fill="${ARCANA_GOLD_LIGHT}"/>` +
+      `<circle cx="${cx}" cy="${y + dy}" r="24" fill="#161428"/>`
+    );
+  };
+  return svg(
+    w,
+    h,
+    arcanaFrame(
+      "#161428",
+      ARCANA_GOLD_LIGHT,
+      `<rect x="44" y="44" width="${w - 88}" height="${h - 88}" rx="12" fill="none" stroke="${ARCANA_GOLD}" stroke-width="3"/>` +
+        `<polygon points="200,72 328,330 200,588 72,330" fill="none" stroke="${ARCANA_GOLD}" stroke-opacity="0.55" stroke-width="3"/>` +
+        crescent(132, false) +
+        crescent(528, true) +
+        rays +
+        `<circle cx="${cx}" cy="${cy}" r="30" fill="${ARCANA_GOLD_LIGHT}"/>` +
+        `<circle cx="${cx}" cy="${cy}" r="14" fill="#161428"/>`,
+    ),
+  );
+}
+
+export function arcanaCover(): string {
+  const [cw, ch] = ARCANA_CARD;
+  const scale = 0.175;
+  const sample = [
+    arcanaMinorFace(ARCANA_SUITS[0], "7"),
+    arcanaMinorFace(ARCANA_SUITS[1], "REV"),
+    arcanaMajorFace("WILD"),
+    arcanaMinorFace(ARCANA_SUITS[2], "SKIP"),
+    arcanaMajorFace("W4"),
+  ];
+  const fan = sample
+    .map((face, i) => {
+      const angle = (i - 2) * 14;
+      const x = 150 + (i - 2) * 32;
+      const y = 96 + Math.abs(i - 2) * 7;
+      return (
+        `<g transform="translate(${x} ${y}) rotate(${angle}) translate(${(-cw * scale) / 2} ${(-ch * scale) / 2}) scale(${scale})">` +
+        face +
+        `</g>`
+      );
+    })
+    .join("\n");
+  return svg(
+    300,
+    160,
+    `<rect width="300" height="160" fill="#111022"/>` +
+      `<circle cx="38" cy="24" r="2" fill="${ARCANA_GOLD_LIGHT}" fill-opacity="0.7"/>` +
+      `<circle cx="264" cy="28" r="2.2" fill="${ARCANA_GOLD_LIGHT}" fill-opacity="0.7"/>` +
+      `<circle cx="232" cy="14" r="1.4" fill="#fff" fill-opacity="0.6"/>` +
+      `<circle cx="78" cy="18" r="1.5" fill="#fff" fill-opacity="0.5"/>` +
+      fan,
+  );
+}
+
+export const arcanaArt = (): Record<string, string> => ({
+  "cards.svg": arcanaSheet(),
+  "back.svg": arcanaBack(),
+  "cover.svg": arcanaCover(),
+});
+
 function svg(width: number, height: number, body: string): string {
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">\n` +
@@ -519,5 +822,6 @@ export function art(): Record<string, Record<string, string>> {
     hexbugs: hexbugsArt(),
     "four-in-a-row": fourInARowArt(),
     dominoes: dominoesArt(),
+    arcana: arcanaArt(),
   };
 }

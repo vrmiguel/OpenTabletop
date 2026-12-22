@@ -224,6 +224,19 @@ export class Layout {
     return top;
   }
 
+  /** Where a ray comes down: on a board's top, if it meets one, or on the table. */
+  onFloor([ox, oy, oz]: readonly [number, number, number], [dx, dy, dz]: readonly [number, number, number]): [number, number] | null {
+    if (dy >= 0) return null;
+    // From the highest down: the first it meets is the one that's seen.
+    for (const top of [...new Set(this.#boards.map((b) => b.top))].sort((a, b) => b - a)) {
+      const t = (top - oy) / dy;
+      const [x, z] = [ox + t * dx, oz + t * dz];
+      if (t >= 0 && this.floor(x, z) === top) return [x, z];
+    }
+    const t = -oy / dy;
+    return t >= 0 ? [ox + t * dx, oz + t * dz] : null;
+  }
+
   seatSide(seat: string | null): number {
     return this.manifest.seats.find((s) => s.id === seat)?.side ?? 0;
   }

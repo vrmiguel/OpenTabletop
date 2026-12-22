@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { countAt, hintAt, inColumn, isMove, markerTurn, snapTurn, turnOf } from "./hints.ts";
+import { countAt, dropOn, hintAt, inColumn, isMove, markerTurn, snapTurn, turnOf } from "./hints.ts";
 import { Layout, hiddenAppearance } from "./layout.ts";
 import type { Location, Manifest, Pose } from "./protocol";
 
@@ -20,6 +20,37 @@ test("a drop lands on the nearest marker it's on, and on none past their edges",
   assert.deepEqual(hintAt([e3, e4], [x3, z3 + (z4 - z3) * 0.4], chess, none, null), e3);
   // Far off the board.
   assert.equal(hintAt([e3, e4], [x3 + 30, z3], chess, none, null), null);
+});
+
+test("a drop anywhere on the square a piece came from puts it back, however near a marked one", () => {
+  const chess = new Layout(manifest("chess"));
+  const square = (col: number, row: number): Location => ({ zone: "board", cell: { col, row } });
+  const from = square(4, 1);
+  const hints = [square(4, 2), square(4, 3)];
+  const [x, z] = chess.cellCentre("board", 4, 1);
+  const [, next] = chess.cellCentre("board", 4, 2);
+  const drop = (at: [number, number]) => dropOn(hints, at, from, chess.locate(...at, "white", 0), chess, none, null);
+  for (const part of [0, 0.3, 0.45]) assert.deepEqual(drop([x, z + (next - z) * part]), from, `${part} of the way`);
+  assert.deepEqual(drop([x, z + (next - z) * 0.55]), hints[0]);
+  // Beside the marked square, a drop near it still counts as on it.
+  const [side] = chess.cellCentre("board", 5, 2);
+  assert.deepEqual(drop([x + (side - x) * 0.6, next]), hints[0]);
+});
+
+test("a drop is where the pointer meets the board's top, not the table under it", () => {
+  const chess = new Layout(manifest("chess"));
+  const [x, z] = chess.cellCentre("board", 4, 1);
+  const top = chess.floor(x, z);
+  assert.ok(top > 0);
+  // From the front and above, as players look.
+  const from: [number, number, number] = [0, 40, 40];
+  const [dx, dy, dz] = [x - from[0], top - from[1], z - from[2]];
+  const at = chess.onFloor(from, [dx, dy, dz])!;
+  assert.ok(Math.hypot(at[0] - x, at[1] - z) < 1e-9);
+  // Beside the board, it's the table.
+  const beside = chess.onFloor(from, [60, -40, -40])!;
+  assert.deepEqual(beside, [60, 0]);
+  assert.equal(chess.onFloor(from, [0, 1, 0]), null);
 });
 
 test("a turned loose spot is as big as what's held: a domino's marker is long", () => {

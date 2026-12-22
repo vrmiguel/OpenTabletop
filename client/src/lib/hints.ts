@@ -53,6 +53,24 @@ export function hintAt(
 }
 
 /**
+ * What a drop at `at` means, for something from `from`: the hint it's on, or else
+ * `under`, the place that's there. Markers reach past their edges, over the cells
+ * next to them, but not over the one it came from: that puts it back.
+ */
+export function dropOn(
+  hints: readonly Location[],
+  at: readonly [number, number],
+  from: Location,
+  under: Location,
+  layout: Layout,
+  count: (location: Location) => number,
+  held: Appearance | null,
+): Location {
+  if ("cell" in under && sameLocation(under, from)) return under;
+  return hintAt(hints, at, layout, count, held) ?? under;
+}
+
+/**
  * How something carried over a marked spot turns: as a loose spot the pack turns
  * says, and a wall as the cell it would stand in. Null if it's over neither.
  */

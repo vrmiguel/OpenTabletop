@@ -18,7 +18,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { type Screen, framing, screenOf } from "../lib/camera";
 import { nextToDrop } from "../lib/drop";
 import { DOUBLE_TAP_MS, Gestures, type PointerInput, around, turned } from "../lib/gestures";
-import { countAt, hintAt, inColumn, isMove, sameLocation, sameZone, snapTurn, turnOf } from "../lib/hints";
+import { countAt, dropOn, inColumn, isMove, sameLocation, sameZone, snapTurn, turnOf } from "../lib/hints";
 import { Layout, type Spot, appearanceOf, hiddenAppearance, yawOf } from "../lib/layout";
 import { renames } from "../lib/renames";
 import type { ClientObject, Location, Manifest, Pose, Rolling } from "../lib/protocol";
@@ -747,6 +747,13 @@ export class TableScene {
         });
         return;
       case "drop":
+        // Put back on its cell, though the pointer may be over the next one: a tall
+        // piece held by its head is, from where the camera looks.
+        if (release.back && item && "cell" in item.object.location) {
+          this.#drop(item);
+          this.#clearSelection();
+          return this.#chooseReady();
+        }
         return this.#putDown(e, release.alias, item);
     }
   };
@@ -755,7 +762,8 @@ export class TableScene {
   async #putDown(e: PointerEvent, alias: string, item: Item | undefined) {
     this.#aim(e);
     const wall = this.#onWall();
-    const at = this.#onTable(0);
+    const { origin: o, direction: d } = this.#ray.ray;
+    const at = this.#layout.onFloor([o.x, o.y, o.z], [d.x, d.y, d.z]);
     if (!item || (!wall && !at)) return this.#drop(item);
     const hints = (this.#hintsFor === alias && this.#hints ? await this.#hints : []) ?? [];
     const to = wall ? inColumn(hints, wall.location) : this.#where(hints, item, at!);
@@ -767,12 +775,11 @@ export class TableScene {
     await this.#send(alias, to, "free" in to ? (to.turn ?? this.#heldTurn) : undefined);
   }
 
-  /** What a drop at this point means: the marked place it's on, or else whatever is there. */
-  #where(hints: readonly Location[], item: Item, at: THREE.Vector3): Location {
-    const hint = hintAt(hints, [at.x, at.z], this.#layout, (l) => this.#count(l), this.#lookOf(item.object));
-    if (hint) return hint;
+  /** What a drop at this point means: back where it was, the marked place it's on, or else whatever is there. */
+  #where(hints: readonly Location[], item: Item, at: readonly [number, number]): Location {
     const mine = [...this.#items.values()].filter((i) => this.#ownHand(i.object.location)).length;
-    return this.#layout.locate(at.x, at.z, this.#viewer ?? null, mine);
+    const under = this.#layout.locate(...at, this.#viewer ?? null, mine);
+    return dropOn(hints, at, item.object.location, under, this.#layout, (l) => this.#count(l), this.#lookOf(item.object));
   }
 
   #ownHand(location: Location) {

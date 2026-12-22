@@ -23,6 +23,8 @@ const ECHO_MS = 1000;
 /** How far a press moves before it's a drag: a finger wobbles more than a mouse. */
 const STILL_MOUSE = 5;
 const STILL_TOUCH = 10;
+/** How near where it was picked up something let go counts as put back. */
+const BACK = 12;
 /** How far Q and E turn what's held, in degrees. */
 export const TURN_STEP = 15;
 
@@ -44,8 +46,8 @@ export type Release =
   | { kind: "tap"; alias: string }
   /** Flips or throws it, as a double click does. */
   | { kind: "double"; alias: string }
-  /** Puts it down where the pointer is. */
-  | { kind: "drop"; alias: string };
+  /** Puts it down where the pointer is: `back` if that's about where it was picked up. */
+  | { kind: "drop"; alias: string; back: boolean };
 
 interface Press {
   alias: string;
@@ -106,7 +108,7 @@ export class Gestures {
     if (!press || press.id !== p.id) return null;
     this.#press = null;
     if (press.touch) this.#touchedAt = p.at;
-    if (press.dragging) return { kind: "drop", alias: press.alias };
+    if (press.dragging) return { kind: "drop", alias: press.alias, back: Math.hypot(p.x - press.x, p.y - press.y) < BACK };
     if (press.touch) {
       const last = this.#lastTap;
       if (last?.alias === press.alias && p.at - last.at < DOUBLE_TAP_MS) {

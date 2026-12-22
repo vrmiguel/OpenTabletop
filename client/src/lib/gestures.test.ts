@@ -21,7 +21,19 @@ test("a press that moves far enough is a drag, and drops", () => {
   assert.equal(g.dragging, true);
   // Once dragging, every move carries, even back where it started.
   assert.equal(g.move(mouse(100, 100)), "drag");
-  assert.deepEqual(g.release(mouse(100, 100)), { kind: "drop", alias: "pawn" });
+  assert.deepEqual(g.release(mouse(100, 100)), { kind: "drop", alias: "pawn", back: true });
+});
+
+test("something carried off and let go about where it was picked up is put back", () => {
+  const g = new Gestures();
+  const dropAt = (x: number, y: number) => {
+    g.press("king", mouse(100, 100));
+    g.move(mouse(200, 150));
+    return g.release(mouse(x, y));
+  };
+  assert.deepEqual(dropAt(100, 100), { kind: "drop", alias: "king", back: true });
+  assert.deepEqual(dropAt(106, 108), { kind: "drop", alias: "king", back: true });
+  assert.deepEqual(dropAt(100, 115), { kind: "drop", alias: "king", back: false });
 });
 
 test("a finger may wobble more than a mouse before it drags", () => {

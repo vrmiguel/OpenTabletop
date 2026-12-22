@@ -1,4 +1,6 @@
-// Hanabi: cooperative fireworks card game for 2–5 players, after Antoine Bauza's Hanabi.
+// Fireworks: plays like Hanabi, a cooperative card game for 2–5 players by Antoine
+// Bauza. Rules of play aren't anyone's to own, but a game's name and art are, so
+// this pack's are its own.
 //
 // Each player holds their cards facing outward so everyone else can see them,
 // but they cannot see their own. On your turn, do one of three things:
@@ -72,9 +74,9 @@ const CARD_SIZE = [5.8, 8.2] as const;
 const SEATS = ["p1", "p2", "p3", "p4", "p5"] as const;
 
 const manifest = defineManifest({
-  id: "org.tabletop.hanabi",
-  name: "Hanabi",
-  about: "Cooperative fireworks card game, after Antoine Bauza's Hanabi.",
+  id: "org.tabletop.fireworks",
+  name: "Fireworks",
+  about: "Plays like Hanabi, a game by Antoine Bauza.",
   version: "0.1.0",
   sdk: 0,
   // Spaced at 72° so hands never overlap at any player count; order puts 2–3 players across.
@@ -502,6 +504,7 @@ export default defineGame(manifest, {
     for (const s of turnOrder(seats)) {
       if (s === seat) continue;
       const cards = table.pile(hand(s)).objects;
+      // Numbered from its owner's left, and so from the right for everyone facing it.
       const desc = cards
         .map((c: SeenObject<N>, i: number) => {
           const face = isCardProto(c.proto) ? `${COLOR_NAME[colorOf(c.proto)][0]}${rankOf(c.proto)}` : "?";
@@ -509,6 +512,7 @@ export default defineGame(manifest, {
           const clueTag = k && (k.color || k.rank) ? ` [${k.color ?? "?"}${k.rank ?? "?"}]` : "";
           return `${i + 1}:${face}${clueTag}`;
         })
+        .toReversed()
         .join("  ");
       teammateNodes.push(text(name(s), "strong"), text(desc || "—", "muted"));
     }
@@ -525,16 +529,15 @@ export default defineGame(manifest, {
       ],
     });
 
-    // Clue action panel below "Your hand" so it never covers the player's own cards.
+    // In one row where there's room, so that it stays clear of the player's own cards.
     if (!result && seat !== null && seat === state.turn && state.clues > 0) {
       const others = turnOrder(seats).filter((s) => s !== seat);
       const target = others.length === 1 ? others[0]! : state.clueTarget;
       if (!target || !others.includes(target)) {
         panels.push({
           id: "clue",
-          title: "Give a clue",
-          place: "left",
-          body: [row(...others.map((s) => button(`target:${s}`, name(s))))],
+          place: "bottom",
+          body: [row(text("Give a clue to", "strong"), ...others.map((s) => button(`target:${s}`, name(s))))],
         });
       } else {
         const cards = table.pile(hand(target)).objects.filter((o) => isCardProto(o.proto));
@@ -542,14 +545,14 @@ export default defineGame(manifest, {
         const presentRanks = RANKS.filter((r) => cards.some((o) => rankOf(o.proto as Card) === r));
         panels.push({
           id: "clue",
-          title: `Clue ${name(target)}`,
-          place: "left",
+          place: "bottom",
           body: [
             row(
+              text(`Clue ${name(target)}`, "strong"),
               ...presentColors.map((c) => button(`clue:${target}:color:${c}`, COLOR_NAME[c])),
+              ...presentRanks.map((r) => button(`clue:${target}:rank:${r}`, String(r))),
               ...(others.length > 1 ? [button("clue-back", "Back")] : []),
             ),
-            row(...presentRanks.map((r) => button(`clue:${target}:rank:${r}`, String(r)))),
           ],
         });
       }

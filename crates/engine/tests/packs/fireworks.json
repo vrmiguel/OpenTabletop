@@ -1,7 +1,7 @@
 {
-  "id": "org.tabletop.hanabi",
-  "name": "Hanabi",
-  "about": "Cooperative fireworks card game, after Antoine Bauza's Hanabi.",
+  "id": "org.tabletop.fireworks",
+  "name": "Fireworks",
+  "about": "Plays like Hanabi, a game by Antoine Bauza.",
   "version": "0.1.0",
   "sdk": 0,
   "seats": [

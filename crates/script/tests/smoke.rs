@@ -11,11 +11,11 @@ const PACKS: [(&str, &str); 11] = [
     ("chess", include_str!("packs/chess.js")),
     ("crazy-eights", include_str!("packs/crazy-eights.js")),
     ("dominoes", include_str!("packs/dominoes.js")),
+    ("fireworks", include_str!("packs/fireworks.js")),
     ("five-dice", include_str!("packs/five-dice.js")),
     ("four-in-a-row", include_str!("packs/four-in-a-row.js")),
     ("four-walls", include_str!("packs/four-walls.js")),
     ("goofspiel", include_str!("packs/goofspiel.js")),
-    ("hanabi", include_str!("packs/hanabi.js")),
     ("hexbugs", include_str!("packs/hexbugs.js")),
 ];
 

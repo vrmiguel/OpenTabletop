@@ -30,7 +30,7 @@ async fn the_server_lists_its_packs() {
         .map(|p| p["id"].as_str().unwrap())
         .collect();
     assert_eq!(ids.len(), 11);
-    assert!(ids.contains(&"org.tabletop.hanabi"), "{ids:?}");
+    assert!(ids.contains(&"org.tabletop.fireworks"), "{ids:?}");
     assert!(ids.contains(&"org.tabletop.goofspiel"), "{ids:?}");
     // A pack's line about where its game comes from goes out with it.
     let hexbugs = packs

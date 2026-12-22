@@ -304,8 +304,8 @@ test("Five Dice: roll with the button, keep a die, roll with R", async ({ table 
   expect((await mover.thing(die.id)).value).toBe(kept);
 });
 
-test("Hanabi: hands face outward, clue spends a token, next player plays a card", async ({ table }) => {
-  const players = await table.sitDown("Hanabi");
+test("Fireworks: hands face outward, clue spends a token, next player plays a card", async ({ table }) => {
+  const players = await table.sitDown("Fireworks");
   for (const p of players) {
     const me = (await p.probe()).viewer!;
     const mine = inZone(await p.things(), `hand-${me}`);
@@ -339,6 +339,14 @@ test("Hanabi: hands face outward, clue spends a token, next player plays a card"
       return moved && "zone" in moved.location ? moved.location.zone : null;
     })
     .not.toBe(`hand-${secondSeat}`);
+});
+
+test("Fireworks: on a phone, a clue can be given without opening the drawer", async ({ table }) => {
+  const players = await table.sitDown("Fireworks", 3, { phone: true });
+  const first = await whoseTurn(players);
+  await first.button("Player 2").click();
+  await first.page.locator("button", { hasText: /^[1-5]$/ }).first().click();
+  await expect(first.status).toHaveText(/^Player 3's turn|^Player 2's turn/);
 });
 
 const row = (t: Thing) => ("cell" in t.location ? t.location.cell.row : -1);

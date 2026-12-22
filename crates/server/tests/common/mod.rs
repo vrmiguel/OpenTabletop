@@ -49,6 +49,10 @@ pub const PACKS: [(&str, &str); 11] = [
         include_str!("../../../script/tests/packs/dominoes.js"),
     ),
     (
+        "fireworks",
+        include_str!("../../../script/tests/packs/fireworks.js"),
+    ),
+    (
         "five-dice",
         include_str!("../../../script/tests/packs/five-dice.js"),
     ),
@@ -63,10 +67,6 @@ pub const PACKS: [(&str, &str); 11] = [
     (
         "goofspiel",
         include_str!("../../../script/tests/packs/goofspiel.js"),
-    ),
-    (
-        "hanabi",
-        include_str!("../../../script/tests/packs/hanabi.js"),
     ),
     (
         "hexbugs",

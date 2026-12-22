@@ -14,11 +14,11 @@ const PACKS: [(&str, &str); 11] = [
     ("chess", include_str!("packs/chess.json")),
     ("crazy-eights", include_str!("packs/crazy-eights.json")),
     ("dominoes", include_str!("packs/dominoes.json")),
+    ("fireworks", include_str!("packs/fireworks.json")),
     ("five-dice", include_str!("packs/five-dice.json")),
     ("four-in-a-row", include_str!("packs/four-in-a-row.json")),
     ("four-walls", include_str!("packs/four-walls.json")),
     ("goofspiel", include_str!("packs/goofspiel.json")),
-    ("hanabi", include_str!("packs/hanabi.json")),
     ("hexbugs", include_str!("packs/hexbugs.json")),
 ];
 
@@ -74,8 +74,8 @@ fn details_the_engine_relies_on_survive_the_trip() {
     let chess = pack("chess");
     assert_eq!(chess.options["clock"].choices.len(), 4);
 
-    let hanabi = pack("hanabi");
-    let Zone::Hand(hand) = &hanabi.zones["hand-p1"] else {
+    let fireworks = pack("fireworks");
+    let Zone::Hand(hand) = &fireworks.zones["hand-p1"] else {
         panic!("a hand")
     };
     assert_eq!(hand.visibility, HandVisibility::Others);

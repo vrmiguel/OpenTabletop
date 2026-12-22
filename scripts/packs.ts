@@ -8,11 +8,11 @@ import checkers from "../games/checkers/game.ts";
 import chess from "../games/chess/game.ts";
 import crazyEights from "../games/crazy-eights/game.ts";
 import dominoes from "../games/dominoes/game.ts";
+import fireworks from "../games/fireworks/game.ts";
 import fiveDice from "../games/five-dice/game.ts";
 import fourInARow from "../games/four-in-a-row/game.ts";
 import fourWalls from "../games/four-walls/game.ts";
 import goofspiel from "../games/goofspiel/game.ts";
-import hanabi from "../games/hanabi/game.ts";
 import hexbugs from "../games/hexbugs/game.ts";
 
 export const packs = {
@@ -21,11 +21,11 @@ export const packs = {
   chess,
   "crazy-eights": crazyEights,
   dominoes,
+  fireworks,
   "five-dice": fiveDice,
   "four-in-a-row": fourInARow,
   "four-walls": fourWalls,
   goofspiel,
-  hanabi,
   hexbugs,
 };
 

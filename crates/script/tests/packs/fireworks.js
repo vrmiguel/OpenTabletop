@@ -18,7 +18,7 @@ var pack = (() => {
   };
   var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
-  // games/hanabi/game.ts
+  // games/fireworks/game.ts
   var game_exports = {};
   __export(game_exports, {
     default: () => game_default
@@ -45,7 +45,7 @@ var pack = (() => {
     return "zone" in loc ? loc.zone : null;
   }
 
-  // games/hanabi/game.ts
+  // games/fireworks/game.ts
   var COLORS = ["R", "Y", "G", "B", "W"];
   var RANKS = [1, 2, 3, 4, 5];
   var COLOR_NAME = {
@@ -69,9 +69,9 @@ var pack = (() => {
   var CARD_SIZE = [5.8, 8.2];
   var SEATS = ["p1", "p2", "p3", "p4", "p5"];
   var manifest = defineManifest({
-    id: "org.tabletop.hanabi",
-    name: "Hanabi",
-    about: "Cooperative fireworks card game, after Antoine Bauza's Hanabi.",
+    id: "org.tabletop.fireworks",
+    name: "Fireworks",
+    about: "Plays like Hanabi, a game by Antoine Bauza.",
     version: "0.1.0",
     sdk: 0,
     // Spaced at 72° so hands never overlap at any player count; order puts 2–3 players across.
@@ -433,7 +433,7 @@ var pack = (() => {
           const k = state.known[c.id];
           const clueTag = k && (k.color || k.rank) ? ` [${k.color ?? "?"}${k.rank ?? "?"}]` : "";
           return `${i + 1}:${face}${clueTag}`;
-        }).join("  ");
+        }).toReversed().join("  ");
         teammateNodes.push(text(name(s), "strong"), text(desc || "—", "muted"));
       }
       const discards = discardLines(table);
@@ -453,9 +453,8 @@ var pack = (() => {
         if (!target || !others.includes(target)) {
           panels.push({
             id: "clue",
-            title: "Give a clue",
-            place: "left",
-            body: [row(...others.map((s) => button(`target:${s}`, name(s))))]
+            place: "bottom",
+            body: [row(text("Give a clue to", "strong"), ...others.map((s) => button(`target:${s}`, name(s))))]
           });
         } else {
           const cards = table.pile(hand(target)).objects.filter((o) => isCardProto(o.proto));
@@ -463,14 +462,14 @@ var pack = (() => {
           const presentRanks = RANKS.filter((r) => cards.some((o) => rankOf(o.proto) === r));
           panels.push({
             id: "clue",
-            title: `Clue ${name(target)}`,
-            place: "left",
+            place: "bottom",
             body: [
               row(
+                text(`Clue ${name(target)}`, "strong"),
                 ...presentColors.map((c) => button(`clue:${target}:color:${c}`, COLOR_NAME[c])),
+                ...presentRanks.map((r) => button(`clue:${target}:rank:${r}`, String(r))),
                 ...others.length > 1 ? [button("clue-back", "Back")] : []
-              ),
-              row(...presentRanks.map((r) => button(`clue:${target}:rank:${r}`, String(r))))
+              )
             ]
           });
         }

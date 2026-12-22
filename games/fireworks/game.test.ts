@@ -2,9 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buttonsIn, defineGame } from "../../sdk/src/index.ts";
 import { harness } from "../../sdk/testing/harness.ts";
-import hanabi from "./game.ts";
+import fireworks from "./game.ts";
 
-const handOf = (h: ReturnType<typeof harness<typeof hanabi.manifest, any>>, seat: string) =>
+const handOf = (h: ReturnType<typeof harness<typeof fireworks.manifest, any>>, seat: string) =>
   h.table.pile(`hand-${seat}` as never).objects;
 
 test("setup deals standard hand sizes, 50-card deck, tokens, and outward visibility", () => {
@@ -14,7 +14,7 @@ test("setup deals standard hand sizes, 50-card deck, tokens, and outward visibil
     [["p1", "p2", "p3", "p4"], 4],
     [["p1", "p2", "p3", "p4", "p5"], 4],
   ] as const) {
-    const h = harness(hanabi, { seats: [...seats], seed: 1 });
+    const h = harness(fireworks, { seats: [...seats], seed: 1 });
     assert.equal(h.table.pile("deck").objects.length, 50 - seats.length * expectedHand);
     assert.equal(h.table.pile("clues").objects.length, 8);
     assert.equal(h.table.pile("fuses").objects.length, 3);
@@ -36,8 +36,8 @@ test("setup deals standard hand sizes, 50-card deck, tokens, and outward visibil
 });
 
 test("playing in sequence builds fireworks, 5 restores a clue (capped at 8), and 25/25 wins immediately", () => {
-  const rigged = defineGame(hanabi.manifest, {
-    ...hanabi.rules!,
+  const rigged = defineGame(fireworks.manifest, {
+    ...fireworks.rules!,
     setup({ table, setActive }) {
       const suits = [
         ["R", "red"],
@@ -88,8 +88,8 @@ test("playing in sequence builds fireworks, 5 restores a clue (capped at 8), and
 });
 
 test("finishing a 5 when already at 8 clues keeps clues capped at 8", () => {
-  const rigged = defineGame(hanabi.manifest, {
-    ...hanabi.rules!,
+  const rigged = defineGame(fireworks.manifest, {
+    ...fireworks.rules!,
     setup({ table, setActive }) {
       for (let r = 1; r <= 4; r++) table.spawn(`B${r}` as never, { zone: "blue" });
       table.spawn("B5", { zone: "hand-p1" });
@@ -114,7 +114,7 @@ test("finishing a 5 when already at 8 clues keeps clues capped at 8", () => {
 });
 
 test("giving clues updates positive and negative memory and costs a clue token", () => {
-  const h = harness(hanabi, { seats: ["p1", "p2"], seed: 4 });
+  const h = harness(fireworks, { seats: ["p1", "p2"], seed: 4 });
   const p2Cards = handOf(h, "p2");
   const targetColor = p2Cards[0]!.proto[0]!;
   const colorName: Record<string, string> = { R: "Red", Y: "Yellow", G: "Green", B: "Blue", W: "White" };
@@ -160,7 +160,7 @@ test("giving clues updates positive and negative memory and costs a clue token",
 });
 
 test("3-player clue flow picks a teammate first and supports Back", () => {
-  const h = harness(hanabi, { seats: ["p1", "p2", "p3"], seed: 5 });
+  const h = harness(fireworks, { seats: ["p1", "p2", "p3"], seed: 5 });
   // Clockwise order for p1(0), p2(144), p3(216) is p1 -> p2 -> p3.
   assert.equal(h.state.turn, "p1");
   const initialButtons = buttonsIn(h.ui("p1")).map((b) => b.id);
@@ -177,7 +177,7 @@ test("3-player clue flow picks a teammate first and supports Back", () => {
 });
 
 test("misfires burn fuses and the third misfire ends the game with score 0", () => {
-  const h = harness(hanabi, { seats: ["p1", "p2"], seed: 4 });
+  const h = harness(fireworks, { seats: ["p1", "p2"], seed: 4 });
   let misfires = 0;
   for (let i = 0; i < 40 && !h.result; i++) {
     const turn = h.state.turn;
@@ -195,7 +195,7 @@ test("misfires burn fuses and the third misfire ends the game with score 0", () 
 });
 
 test("final round gives every player including the one who emptied the deck one last turn", () => {
-  const h = harness(hanabi, { seats: ["p1", "p2"], seed: 4 });
+  const h = harness(fireworks, { seats: ["p1", "p2"], seed: 4 });
   // Drain deck down to 1 card by discarding alternately while clues < 8.
   let guard = 0;
   while (h.table.pile("deck").objects.length > 1 && guard++ < 100) {
@@ -246,7 +246,7 @@ test("final round gives every player including the one who emptied the deck one 
 });
 
 test("playing a 1 builds its firework pile and playing a 5 restores a clue up to 8", () => {
-  const h = harness(hanabi, { seats: ["p1", "p2"], seed: 1 });
+  const h = harness(fireworks, { seats: ["p1", "p2"], seed: 1 });
   // Find a 1 in p1's hand or clues; advance until p1 has a 1.
   let played1 = false;
   for (let i = 0; i < 12 && !played1; i++) {
@@ -269,7 +269,7 @@ test("playing a 1 builds its firework pile and playing a 5 restores a clue up to
 });
 
 test("ui never leaks the active player's own cards", () => {
-  const h = harness(hanabi, { seats: ["p1", "p2"], seed: 3 });
+  const h = harness(fireworks, { seats: ["p1", "p2"], seed: 3 });
   const p1Cards = handOf(h, "p1");
   const p1Panels = h.ui("p1");
   const ownPanel = JSON.stringify(p1Panels.find((p) => p.id === "own-hand"));
@@ -281,4 +281,15 @@ test("ui never leaks the active player's own cards", () => {
   // Teammates DO see p1's cards in the Fireworks panel.
   const p2Fireworks = JSON.stringify(h.ui("p2").find((p) => p.id === "fireworks"));
   assert.ok(p2Fireworks.includes(p1Cards[0]!.proto), "teammate sees p1's cards");
+});
+
+test("clues are given at the bottom, and others' cards are listed as one sees them", () => {
+  const h = harness(fireworks, { seats: ["p1", "p2", "p3"], seed: 5 });
+  const clue = () => h.ui("p1").find((p) => p.id === "clue");
+  assert.equal(clue()?.place, "bottom");
+  assert.ok(h.press("p1", "target:p2").ok);
+  assert.equal(clue()?.place, "bottom");
+  // Facing a hand, its owner's first card is the last from the left; it keeps its number.
+  const listed = handOf(h, "p2").map((c, i) => `${i + 1}:${c.proto}`).toReversed().join("  ");
+  assert.ok(JSON.stringify(h.ui("p1").find((p) => p.id === "fireworks")).includes(listed), listed);
 });

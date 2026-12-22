@@ -280,3 +280,32 @@ test("an outward hand faces away from its owner and spreads its cards side by si
   const otherGap = otherSpots.get("c1")!.x - otherSpots.get("c0")!.x;
   assert.ok(otherGap > 6.3, `other cards should not overlap: gap ${otherGap}`);
 });
+
+test("a wall stands on the board between two squares, turned as its grid is", () => {
+  const m = manifest("four-walls");
+  const layout = new Layout(m);
+  const wall = (id: string, location: Location): ClientObject => ({ id, proto: "red-wall", owner: "red", state: null, faceUp: true, value: null, location });
+  const spots = layout.place(
+    [
+      // Between A1 and B1 on the board's own rows: columns 0 and 1 of row 6.
+      wall("along", { zone: "walls-along", cell: { col: 0, row: 0 } }),
+      wall("across", { zone: "walls-across", cell: { col: 0, row: 0 } }),
+      wall("spare", { zone: "red-tray" }),
+      { ...wall("piece", { zone: "board", cell: { col: 0, row: 0 } }), proto: "red-square" },
+    ],
+    "red",
+  );
+  const mid = (a: [number, number], b: [number, number]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as const;
+  const [ax, az] = mid(layout.cellCentre("board", 0, 6), layout.cellCentre("board", 1, 6));
+  near(spots.get("along")!.x, ax);
+  near(spots.get("along")!.z, az);
+  near(Math.abs(spots.get("along")!.yaw), Math.PI / 2);
+  const [cx, cz] = mid(layout.cellCentre("board", 0, 0), layout.cellCentre("board", 0, 1));
+  near(spots.get("across")!.x, cx);
+  near(spots.get("across")!.z, cz);
+  near(spots.get("across")!.yaw, 0);
+  // Boards are drawn from their underside: on the board, and on the table.
+  near(spots.get("across")!.y, 1);
+  near(spots.get("piece")!.y, 1);
+  near(spots.get("spare")!.y, 0);
+});

@@ -34,6 +34,8 @@ export const scenarios: Scenario[] = [
   { name: "hexbugs", pack: "hexbugs", seed: 3, steps: 200 },
   { name: "hexbugs-sandbox", pack: "hexbugs", seed: 7, enforce: false, steps: 40 },
   { name: "four-in-a-row", pack: "four-in-a-row", seed: 9, steps: 120 },
+  { name: "four-walls", pack: "four-walls", seed: 1, seats: ["red", "yellow"], steps: 200 },
+  { name: "four-walls-three", pack: "four-walls", seed: 8, steps: 250 },
   { name: "dominoes", pack: "dominoes", seed: 3, steps: 150 },
   { name: "hanabi", pack: "hanabi", seed: 4, seats: ["p1", "p2"], steps: 200 },
   { name: "hanabi-four", pack: "hanabi", seed: 9, seats: ["p1", "p2", "p3", "p4"], steps: 200 },

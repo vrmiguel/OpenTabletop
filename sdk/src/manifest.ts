@@ -126,6 +126,11 @@ export interface Prototype {
   readonly states?: Readonly<Record<string, Partial<Appearance>>>;
   /** Players cannot pick it up (boards, tables, scenery). */
   readonly fixed?: boolean;
+  /**
+   * Whenever a player has one of these waiting in an area and it can go somewhere,
+   * it's chosen for them: the places are marked at once, and one click puts it there.
+   */
+  readonly ready?: boolean;
   /** Objects are dealt with physics by default; false keeps it kinematic. */
   readonly physics?: boolean;
 }
@@ -210,13 +215,22 @@ export interface PileZone extends ZoneBase {
 }
 
 /**
- * A seat's private hand, shown along that seat's table edge. Objects arrive face
- * up; their faces are visible to the hand's owner only. Any object in it can be
+ * Who can see the faces and order of a hand. "owner" (the default): only the
+ * hand's owner. "others": everyone except its owner (teammates and spectators),
+ * as in Hanabi.
+ */
+export type HandVisibility = "owner" | "others";
+
+/**
+ * A seat's hand, shown along that seat's table edge. Objects arrive face up;
+ * `visibility` decides who sees their faces and order. Any object in it can be
  * taken, and its owner may reorder it freely, without the rules being asked.
  */
 export interface HandZone {
   readonly kind: "hand";
   readonly owner: string;
+  /** Default "owner". */
+  readonly visibility?: HandVisibility;
   /**
    * Who may take from this hand. "owner" (the default): only its owner. "rules":
    * anyone, and the rules decide (Old Maid: your left neighbour, on your turn);

@@ -3,7 +3,7 @@
 // one player does, the other sees.
 
 import type { Location } from "../src/lib/protocol";
-import { type Player, type Thing, expect, inZone, landed, other, test, whoseTurn } from "./table";
+import { type Player, type Table, type Thing, begin, expect, inZone, landed, other, test, whoseTurn } from "./table";
 
 /** What this player's seat owns, by the pack's names: `white-pawn` is White's. */
 async function mine(p: Player): Promise<Thing[]> {
@@ -99,6 +99,137 @@ test("Hexbugs", async ({ table }) => {
   await aTurnEach(players, mine);
 });
 
+/** A game of Four Walls with no limits on time: drawing the table can take long here. */
+async function untimedWalls(table: Table, count: number) {
+  // Many turns, each waiting for the table to stop moving.
+  test.slow();
+  const players = await table.sitDown("Four Walls", count, { start: false });
+  await players[0]!.page.getByLabel("Seconds a turn").selectOption({ label: "none" });
+  await begin(players[0]!);
+  return players;
+}
+
+/** Everyone places their pieces, spread over the board. */
+async function placePieces(players: readonly Player[], count: number) {
+  for (let i = 0; i < count; i++) {
+    const p = await whoseTurn(players);
+    await expect(p.status).toHaveText(/^Place a piece/);
+    const waiting = async () => inZone(await p.things(), `${(await p.probe()).viewer}-tray`);
+    const before = (await waiting()).length;
+    const { markers } = await p.firstMovable((await waiting()).map((t) => t.id));
+    await p.clickMarker(markers[(i * 11) % markers.length]!);
+    await expect.poll(async () => (await waiting()).length).toBe(before - 1);
+  }
+}
+
+/** Moves a piece of this player's, and says where it went. */
+async function movePiece(p: Player, how: "drag" | "click") {
+  await expect(p.status).toHaveText(/^Move a piece/);
+  const pieces = (await mine(p)).filter((t) => "zone" in t.location && t.location.zone === "board");
+  const { id, markers } = await p.firstMovable(pieces.map((t) => t.id));
+  if (how === "click") await p.clickMarker(markers[0]!);
+  else {
+    await p.page.keyboard.press("Escape");
+    await p.drag(id, markers[0]!.at);
+  }
+  await expect(p.status).toHaveText(/^Build a wall/);
+}
+
+/** Builds a wall on the first or last free side: they're marked without choosing the wall first. */
+async function buildWall(players: readonly Player[], p: Player, how: "drag" | "click", side: 0 | -1) {
+  await expect.poll(async () => (await p.probe()).selected, { message: "the wall is ready" }).not.toBeNull();
+  const wall = inZone(await p.things(), `${(await p.probe()).viewer}-tray`)[0]!;
+  expect((await p.probe()).selected).toBe(wall.id);
+  const markers = await p.markers();
+  expect(markers.length, "free sides").toBeGreaterThan(0);
+  const marker = markers.at(side)!;
+  if (how === "click") await p.clickMarker(marker);
+  else await p.drag(wall.id, marker.at);
+  for (const q of players) await expect.poll(() => countAt(q, marker.location), { message: `${q.name} sees the wall` }).toBe(1);
+}
+
+test("Four Walls: place, move and build, by dragging and by clicking", async ({ table }, info) => {
+  const players = await untimedWalls(table, 2);
+  await placePieces(players, 4);
+  const first = await whoseTurn(players);
+  await movePiece(first, "drag");
+  await buildWall(players, first, "drag", 0);
+  const second = await whoseTurn(players);
+  expect(second, "the turn passes").not.toBe(first);
+  await movePiece(second, "click");
+  // A click on a piece, or on nothing, doesn't lose the wall.
+  const piece = (await mine(second)).find((t) => "zone" in t.location && t.location.zone === "board")!;
+  await second.choose(piece.id);
+  await second.page.mouse.click(640, 760);
+  await second.page.screenshot({ path: info.outputPath("ready.png") });
+  await buildWall(players, second, "click", -1);
+  await expect(first.button("Break a wall")).toHaveCount(0);
+  await first.settle();
+  await first.page.screenshot({ path: info.outputPath("two.png") });
+  // Giving up asks first, and can be done in anyone's turn.
+  await second.button("Resign").click();
+  await second.button("Yes, resign").click();
+  await expect(first.page.locator(".result")).toContainText(/You won!.* resigned\./s);
+});
+
+test("Four Walls: a piece stays in hand while the clock ticks", async ({ table }) => {
+  test.slow();
+  const players = await table.sitDown("Four Walls");
+  // The clock starts with the first piece.
+  await placePieces(players, 1);
+  const p = await whoseTurn(players);
+  const { id, markers } = await p.firstMovable(inZone(await p.things(), `${(await p.probe()).viewer}-tray`).map((t) => t.id));
+  await p.page.keyboard.press("Escape");
+  await p.settle();
+  const [x, y] = await p.pointAt(id);
+  await p.page.mouse.move(x, y);
+  await p.page.mouse.down();
+  await p.page.mouse.move(...markers[0]!.at, { steps: 10 });
+  const said = await p.status.textContent();
+  await expect(p.status).not.toHaveText(said!);
+  await p.page.waitForTimeout(1500);
+  await p.page.mouse.up();
+  await expect.poll(async () => landed((await p.thing(id)).location, markers[0]!.location)).toBe(true);
+});
+
+test("Four Walls: with three players, a move can break a wall", async ({ table }, info) => {
+  const players = await untimedWalls(table, 3);
+  await placePieces(players, 6);
+  await expect((await whoseTurn(players)).button("Break a wall")).toBeDisabled();
+  // A round of walls; then somebody has one in reach.
+  let broke = false;
+  for (let turn = 0; turn < 9 && !broke; turn++) {
+    const p = await whoseTurn(players);
+    await expect(p.status).toHaveText(/^Move a piece/);
+    const button = p.button("Break a wall");
+    if (await button.isEnabled()) {
+      const walls = async () => (await p.things()).filter((t) => t.proto?.endsWith("-wall") && "cell" in t.location).length;
+      const before = await walls();
+      const pieces = (await mine(p)).filter((t) => "zone" in t.location && t.location.zone === "board");
+      // With a piece already chosen, its markers change to the moves through a wall.
+      const chosen = (await p.firstMovable(pieces.map((t) => t.id))).id;
+      await button.click();
+      await expect(p.status).toHaveText(/^Move through a wall/);
+      await p.page.waitForTimeout(500);
+      const places = (markers: Awaited<ReturnType<Player["markers"]>>) => markers.map((m) => m.location);
+      const shown = places(await p.markers());
+      await p.page.keyboard.press("Escape");
+      expect(shown).toEqual(places(await p.markersFor(chosen)));
+      await p.page.keyboard.press("Escape");
+      const { markers } = await p.firstMovable(pieces.map((t) => t.id));
+      await p.clickMarker(markers[0]!);
+      await expect(p.status).toHaveText(/^(Build|Choose) a wall/);
+      if (/^Choose/.test((await p.status.textContent())!)) await p.button(/^Between /).first().click();
+      await expect.poll(walls).toBe(before - 1);
+      broke = true;
+    } else await movePiece(p, "click");
+    await buildWall(players, p, "click", 0);
+  }
+  expect(broke, "someone broke a wall").toBe(true);
+  await players[2]!.settle();
+  await players[2]!.page.screenshot({ path: info.outputPath("three.png") });
+});
+
 test("Dominoes", async ({ table }) => {
   const players = await table.sitDown("Dominoes");
   // A tile from the hand; with none to play, one from the boneyard.
@@ -179,6 +310,51 @@ test("Arcana", async ({ table }) => {
   const candidates = async (p: Player) => [...(await hand(p)), ...inZone(await p.things(), "stock").slice(-1)];
   const to = await playOne(players, first, await candidates(first), "click");
   expect("zone" in to && (to.zone === "discard" || to.zone.startsWith("hand-"))).toBe(true);
+});
+
+test("Fireworks: hands face outward, clue spends a token, next player plays a card", async ({ table }) => {
+  const players = await table.sitDown("Fireworks");
+  for (const p of players) {
+    const me = (await p.probe()).viewer!;
+    const mine = inZone(await p.things(), `hand-${me}`);
+    const theirs = (await p.things()).filter(
+      (t) => "zone" in t.location && t.location.zone.startsWith("hand-") && t.location.zone !== `hand-${me}`,
+    );
+    expect(mine.length).toBe(5);
+    expect(mine.every((c) => c.proto === null)).toBe(true);
+    expect(theirs.length).toBe(5);
+    expect(theirs.every((c) => c.proto !== null)).toBe(true);
+  }
+
+  // Active player gives a clue using the clue bar.
+  const first = await whoseTurn(players);
+  const second = other(players, first);
+  await first.page.locator("button", { hasText: /^(Red|Yellow|Green|Blue|White)$/ }).first().click();
+  await expect(first.log.first()).toContainText(/tells Player/);
+  await expect(second.page.locator(".status.mine")).toBeVisible();
+
+  // Next player plays a card from their hand onto the play pile.
+  const secondSeat = (await second.probe()).viewer!;
+  const card = inZone(await second.things(), `hand-${secondSeat}`)[0]!;
+  const markers = await second.markersFor(card.id);
+  const playMarker = markers.find((m) => "zone" in m.location && m.location.zone === "play");
+  expect(playMarker, "play marker shown").toBeTruthy();
+  await second.clickMarker(playMarker!);
+  await expect(first.page.locator(".status.mine")).toBeVisible();
+  await expect
+    .poll(async () => {
+      const moved = (await second.things()).find((t) => t.id === card.id);
+      return moved && "zone" in moved.location ? moved.location.zone : null;
+    })
+    .not.toBe(`hand-${secondSeat}`);
+});
+
+test("Fireworks: on a phone, a clue can be given without opening the drawer", async ({ table }) => {
+  const players = await table.sitDown("Fireworks", 3, { phone: true });
+  const first = await whoseTurn(players);
+  await first.button("Player 2").click();
+  await first.page.locator("button", { hasText: /^[1-5]$/ }).first().click();
+  await expect(first.status).toHaveText(/^Player 3's turn|^Player 2's turn/);
 });
 
 const row = (t: Thing) => ("cell" in t.location ? t.location.cell.row : -1);

@@ -406,6 +406,114 @@ export const fourInARowArt = (): Record<string, string> => ({
   "yellow-won.svg": discTop("yellow", true),
 });
 
+// ---------------------------------------------------------------- four walls
+
+const WALLERS: Record<"red" | "blue" | "yellow", [face: string, edge: string]> = {
+  red: ["#d23a32", "#96241e"],
+  blue: ["#2f6fd0", "#1c4a92"],
+  yellow: ["#e8b923", "#b0870f"],
+};
+type Waller = keyof typeof WALLERS;
+
+/** The board, 46 cm across: seven rows of 6 cm squares apart enough for a wall, their names round the edge. */
+export function fourWallsBoard(): string {
+  const parts = [`<rect width="460" height="460" fill="#3b2c22"/>`, `<rect x="20" y="20" width="420" height="420" fill="#5a4434"/>`];
+  for (let col = 0; col < 7; col++) {
+    for (let row = 0; row < 7; row++) {
+      parts.push(`<rect x="${20 + col * 60 + 4.5}" y="${20 + row * 60 + 4.5}" width="51" height="51" rx="4" fill="#eadfc8"/>`);
+    }
+  }
+  const name = (x: number, y: number, s: string) =>
+    `<text x="${x}" y="${y}" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#d9c7a6">${s}</text>`;
+  for (let i = 0; i < 7; i++) {
+    const at = 50 + i * 60;
+    const letter = String.fromCharCode(65 + i);
+    parts.push(name(at, 14.5, letter), name(at, 454.5, letter), name(10, at + 4, `${i + 1}`), name(450, at + 4, `${i + 1}`));
+  }
+  return svg(460, 460, parts.join("\n"));
+}
+
+/** A piece's top: plain, with a bevel round its edge. Its shape says how it moves. */
+function wallerTop(color: Waller, kind: "square" | "round"): string {
+  const [face, edge] = WALLERS[color];
+  const bevel = (inset: number, stroke: string, opacity: number, width: number) =>
+    kind === "square"
+      ? `<rect x="${inset}" y="${inset}" width="${200 - 2 * inset}" height="${200 - 2 * inset}" rx="6" fill="none" stroke="${stroke}" stroke-opacity="${opacity}" stroke-width="${width}"/>`
+      : `<circle cx="100" cy="100" r="${100 - inset}" fill="none" stroke="${stroke}" stroke-opacity="${opacity}" stroke-width="${width}"/>`;
+  return svg(200, 200, `<rect width="200" height="200" fill="${face}"/>` + bevel(5, edge, 0.8, 10) + bevel(13, "#fff", 0.3, 6));
+}
+
+/** A wall's face, 5.6 × 2.4 cm: bricks. */
+function wallFace(color: Waller): string {
+  const [face, edge] = WALLERS[color];
+  const lines = [`M0,80 H560`, `M0,160 H560`];
+  for (let row = 0; row < 3; row++) for (let x = row % 2 ? 70 : 140; x < 560; x += 140) lines.push(`M${x},${row * 80} v80`);
+  return svg(560, 240, `<rect width="560" height="240" fill="${face}"/><path d="${lines.join(" ")}" stroke="${edge}" stroke-width="8" fill="none"/>`);
+}
+
+/** The box art: a corner of the board from above, with land walled off. */
+export function fourWallsCover(): string {
+  const u = 34;
+  const x0 = 150 - 3.5 * u;
+  const y0 = 80 - 2 * u;
+  const parts = [`<rect x="${x0 - 6}" y="${y0 - 6}" width="${7 * u + 12}" height="${4 * u + 12}" rx="6" fill="#5a4434"/>`];
+  const land: Record<string, Waller> = { "0,0": "red", "1,0": "red", "0,1": "red", "1,1": "red", "5,2": "blue", "6,2": "blue", "5,3": "blue", "6,3": "blue" };
+  for (let col = 0; col < 7; col++) {
+    for (let row = 0; row < 4; row++) {
+      const box = `x="${x0 + col * u + 3}" y="${y0 + row * u + 3}" width="${u - 6}" height="${u - 6}" rx="3"`;
+      parts.push(`<rect ${box} fill="#eadfc8"/>`);
+      const owner = land[`${col},${row}`];
+      if (owner) parts.push(`<rect ${box} fill="${WALLERS[owner][0]}" fill-opacity="0.3"/>`);
+    }
+  }
+  /** From a corner of the squares, one square across or down. */
+  const wall = (col: number, row: number, across: boolean, c: Waller) => {
+    const [w, h] = across ? [u - 2, 6] : [6, u - 2];
+    const x = x0 + col * u + (across ? 1 : -3);
+    const y = y0 + row * u + (across ? -3 : 1);
+    parts.push(
+      `<rect x="${x + 1.5}" y="${y + 3}" width="${w}" height="${h}" rx="1.5" fill="#000" fill-opacity="0.35"/>`,
+      `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.5" fill="${WALLERS[c][0]}" stroke="${WALLERS[c][1]}"/>`,
+    );
+  };
+  wall(2, 0, false, "red");
+  wall(2, 1, false, "yellow");
+  wall(0, 2, true, "red");
+  wall(1, 2, true, "blue");
+  wall(5, 2, true, "blue");
+  wall(6, 2, true, "red");
+  wall(5, 2, false, "blue");
+  wall(5, 3, false, "yellow");
+  wall(3, 2, true, "yellow");
+  wall(4, 1, false, "red");
+  const piece = (col: number, row: number, c: Waller, kind: "square" | "round") => {
+    const [x, y] = [x0 + (col + 0.5) * u, y0 + (row + 0.5) * u];
+    const [face, edge] = WALLERS[c];
+    parts.push(
+      kind === "square"
+        ? `<rect x="${x - 10}" y="${y - 10}" width="20" height="20" rx="2" fill="${face}" stroke="${edge}" stroke-width="2"/>`
+        : `<circle cx="${x}" cy="${y}" r="10.5" fill="${face}" stroke="${edge}" stroke-width="2"/>`,
+    );
+  };
+  piece(1, 0, "red", "square");
+  piece(0, 1, "red", "round");
+  piece(5, 3, "blue", "square");
+  piece(6, 2, "blue", "round");
+  piece(3, 1, "yellow", "round");
+  piece(3, 3, "yellow", "square");
+  return svg(300, 160, parts.join("\n"));
+}
+
+export const fourWallsArt = (): Record<string, string> => {
+  const out: Record<string, string> = { "cover.svg": fourWallsCover(), "board.svg": fourWallsBoard() };
+  for (const color of Object.keys(WALLERS) as Waller[]) {
+    out[`${color}-square.svg`] = wallerTop(color, "square");
+    out[`${color}-round.svg`] = wallerTop(color, "round");
+    out[`${color}-wall.svg`] = wallFace(color);
+  }
+  return out;
+};
+
 // ---------------------------------------------------------------- dominoes
 
 const BONE = "#f4efe2";
@@ -497,6 +605,250 @@ export const dominoesArt = (): Record<string, string> => ({
   "back.svg": dominoBack(),
 });
 
+// ---------------------------------------------------------------- fireworks
+
+const FIREWORKS_CARD = [580, 820] as const;
+const FIREWORKS_BG = "#141926";
+const FIREWORKS_SUITS = [
+  { key: "R", fill: "#e0483e", glow: "#ff8c7a" },
+  { key: "Y", fill: "#f0c030", glow: "#ffe580" },
+  { key: "G", fill: "#36b368", glow: "#80e6a8" },
+  { key: "B", fill: "#3b8eea", glow: "#8bc4ff" },
+  { key: "W", fill: "#f2efe9", glow: "#ffffff" },
+] as const;
+type FireworksSuit = (typeof FIREWORKS_SUITS)[number];
+
+/** Distinct geometric firework emblem per colour so suits stay readable without colour. */
+function fireworksEmblem(suit: FireworksSuit["key"], x: number, y: number, r: number, color: string): string {
+  switch (suit) {
+    case "R": {
+      // Chrysanthemum: 8-point starburst
+      const pts: string[] = [];
+      for (let i = 0; i < 16; i++) {
+        const a = (i * Math.PI) / 8 - Math.PI / 2;
+        const rad = i % 2 === 0 ? r : r * 0.42;
+        pts.push(`${(x + Math.cos(a) * rad).toFixed(1)},${(y + Math.sin(a) * rad).toFixed(1)}`);
+      }
+      return `<polygon points="${pts.join(" ")}" fill="${color}"/>`;
+    }
+    case "Y": {
+      // Diamond lantern
+      return `<polygon points="${x},${y - r} ${x + r * 0.85},${y} ${x},${y + r} ${x - r * 0.85},${y}" fill="${color}"/>`;
+    }
+    case "G": {
+      // Ringed willow burst
+      return (
+        `<circle cx="${x}" cy="${y}" r="${r * 0.86}" fill="none" stroke="${color}" stroke-width="${(r * 0.24).toFixed(1)}"/>` +
+        `<circle cx="${x}" cy="${y}" r="${r * 0.34}" fill="${color}"/>`
+      );
+    }
+    case "B": {
+      // Four-petal drop burst
+      const d = r * 0.46;
+      return (
+        `<circle cx="${x}" cy="${y - d}" r="${d}" fill="${color}"/>` +
+        `<circle cx="${x + d}" cy="${y}" r="${d}" fill="${color}"/>` +
+        `<circle cx="${x}" cy="${y + d}" r="${d}" fill="${color}"/>` +
+        `<circle cx="${x - d}" cy="${y}" r="${d}" fill="${color}"/>`
+      );
+    }
+    case "W": {
+      // Five-point star
+      const pts: string[] = [];
+      for (let i = 0; i < 10; i++) {
+        const a = (i * Math.PI) / 5 - Math.PI / 2;
+        const rad = i % 2 === 0 ? r : r * 0.45;
+        pts.push(`${(x + Math.cos(a) * rad).toFixed(1)},${(y + Math.sin(a) * rad).toFixed(1)}`);
+      }
+      return `<polygon points="${pts.join(" ")}" fill="${color}"/>`;
+    }
+  }
+}
+
+/** One radiating firework burst. */
+function fireworkBurst(cx: number, cy: number, r: number, suit: FireworksSuit): string {
+  const rays: string[] = [];
+  for (let i = 0; i < 12; i++) {
+    const a = (i * Math.PI) / 6;
+    const x1 = cx + Math.cos(a) * r * 0.34;
+    const y1 = cy + Math.sin(a) * r * 0.34;
+    const x2 = cx + Math.cos(a) * r;
+    const y2 = cy + Math.sin(a) * r;
+    rays.push(
+      `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" ` +
+        `stroke="${suit.fill}" stroke-width="${(r * 0.085).toFixed(1)}" stroke-linecap="round"/>` +
+        `<circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="${(r * 0.09).toFixed(1)}" fill="${suit.glow}"/>`,
+    );
+  }
+  return rays.join("") + fireworksEmblem(suit.key, cx, cy, r * 0.34, suit.glow);
+}
+
+const FIREWORKS_LAYOUTS: Record<number, [number, number, number][]> = {
+  1: [[290, 410, 145]],
+  2: [
+    [290, 290, 108],
+    [290, 530, 108],
+  ],
+  3: [
+    [290, 250, 96],
+    [200, 505, 86],
+    [380, 505, 86],
+  ],
+  4: [
+    [200, 295, 86],
+    [380, 295, 86],
+    [200, 525, 86],
+    [380, 525, 86],
+  ],
+  5: [
+    [200, 260, 80],
+    [380, 260, 80],
+    [290, 410, 84],
+    [200, 560, 80],
+    [380, 560, 80],
+  ],
+};
+
+function fireworksFace(suit: FireworksSuit, rank: number): string {
+  const [w, h] = FIREWORKS_CARD;
+  const corner = (x: number, y: number, flip: boolean) => {
+    const t = flip ? ` transform="rotate(180 ${w / 2} ${h / 2})"` : "";
+    return (
+      `<g${t}>` +
+      `<text x="${x}" y="${y}" font-family="Georgia,serif" font-size="112" font-weight="bold" ` +
+      `text-anchor="middle" fill="${suit.fill}">${rank}</text>` +
+      fireworksEmblem(suit.key, x, y + 66, 36, suit.fill) +
+      `</g>`
+    );
+  };
+  const bursts = FIREWORKS_LAYOUTS[rank]!.map(([bx, by, br]) => fireworkBurst(bx, by, br, suit)).join("");
+  return (
+    `<rect x="6" y="6" width="${w - 12}" height="${h - 12}" rx="42" fill="${FIREWORKS_BG}" stroke="${suit.fill}" stroke-width="14"/>` +
+    `<rect x="30" y="30" width="${w - 60}" height="${h - 60}" rx="26" fill="none" stroke="${suit.glow}" stroke-opacity="0.28" stroke-width="4"/>` +
+    bursts +
+    corner(86, 122, false) +
+    corner(86, 122, true)
+  );
+}
+
+export function fireworksSheet(): string {
+  const [w, h] = FIREWORKS_CARD;
+  const cells: string[] = [];
+  FIREWORKS_SUITS.forEach((suit, row) => {
+    for (let rank = 1; rank <= 5; rank++) {
+      const col = rank - 1;
+      cells.push(`<g transform="translate(${col * w} ${row * h})">${fireworksFace(suit, rank)}</g>`);
+    }
+  });
+  return svg(w * 5, h * 5, cells.join("\n"));
+}
+
+export function fireworksBack(): string {
+  const [w, h] = FIREWORKS_CARD;
+  const cx = w / 2;
+  const cy = h / 2;
+  const rings = [200, 145, 92]
+    .map((r, i) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#e5c158" stroke-opacity="${(0.32 + i * 0.16).toFixed(2)}" stroke-width="5"/>`)
+    .join("");
+  const spokes: string[] = [];
+  for (let i = 0; i < 16; i++) {
+    const a = (i * Math.PI) / 8;
+    const x1 = cx + Math.cos(a) * 44;
+    const y1 = cy + Math.sin(a) * 44;
+    const x2 = cx + Math.cos(a) * (i % 2 === 0 ? 196 : 142);
+    const y2 = cy + Math.sin(a) * (i % 2 === 0 ? 196 : 142);
+    spokes.push(
+      `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#f0d378" stroke-width="${i % 2 === 0 ? 6 : 3}" stroke-linecap="round"/>`,
+    );
+  }
+  return svg(
+    w,
+    h,
+    `<rect x="6" y="6" width="${w - 12}" height="${h - 12}" rx="42" fill="#172038" stroke="#e5c158" stroke-width="14"/>` +
+      `<rect x="34" y="34" width="${w - 68}" height="${h - 68}" rx="26" fill="#101729" stroke="#e5c158" stroke-opacity="0.45" stroke-width="4"/>` +
+      rings +
+      spokes.join("") +
+      `<circle cx="${cx}" cy="${cy}" r="28" fill="#e5c158"/>` +
+      `<circle cx="${cx}" cy="${cy}" r="14" fill="#101729"/>`,
+  );
+}
+
+function fireworksChip(bg: string, rim: string, icon: string): string {
+  return svg(
+    200,
+    200,
+    `<circle cx="100" cy="100" r="94" fill="${bg}" stroke="${rim}" stroke-width="10"/>` +
+      `<circle cx="100" cy="100" r="74" fill="none" stroke="${rim}" stroke-opacity="0.5" stroke-width="4"/>` +
+      icon,
+  );
+}
+
+export function fireworksClueChip(): string {
+  const rays: string[] = [];
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    const x1 = 100 + Math.cos(a) * 24;
+    const y1 = 100 + Math.sin(a) * 24;
+    const x2 = 100 + Math.cos(a) * 58;
+    const y2 = 100 + Math.sin(a) * 58;
+    rays.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#f7dc84" stroke-width="10" stroke-linecap="round"/>`);
+  }
+  return fireworksChip("#225ea8", "#f0cb63", rays.join("") + `<circle cx="100" cy="100" r="18" fill="#f7dc84"/>`);
+}
+
+export function fireworksFuseChip(): string {
+  return fireworksChip(
+    "#b8322a",
+    "#f2a65a",
+    `<path d="M100,44 L116,86 L158,86 L124,114 L138,156 L100,130 L62,156 L76,114 L42,86 L84,86 Z" fill="#ffd166"/>` +
+      `<circle cx="100" cy="102" r="16" fill="#7a1c17"/>`,
+  );
+}
+
+export function fireworksCover(): string {
+  const [cw, ch] = FIREWORKS_CARD;
+  const scale = 0.135;
+  const fan = FIREWORKS_SUITS.map((suit, i) => {
+    const angle = (i - 2) * 14;
+    const x = 150 + (i - 2) * 28;
+    const y = 94 + Math.abs(i - 2) * 7;
+    return (
+      `<g transform="translate(${x} ${y}) rotate(${angle}) translate(${(-cw * scale) / 2} ${(-ch * scale) / 2}) scale(${scale})">` +
+      fireworksFace(suit, i + 1) +
+      `</g>`
+    );
+  }).join("\n");
+  return svg(
+    300,
+    160,
+    `<rect width="300" height="160" fill="#0d1220"/>` +
+      `<circle cx="48" cy="28" r="2" fill="#ffe580" fill-opacity="0.7"/>` +
+      `<circle cx="256" cy="34" r="2.2" fill="#8bc4ff" fill-opacity="0.7"/>` +
+      `<circle cx="222" cy="18" r="1.5" fill="#fff" fill-opacity="0.6"/>` +
+      `<circle cx="92" cy="16" r="1.6" fill="#ff8c7a" fill-opacity="0.65"/>` +
+      fan,
+  );
+}
+
+export const fireworksArt = (): Record<string, string> => ({
+  "cards.svg": fireworksSheet(),
+  "back.svg": fireworksBack(),
+  "clue.svg": fireworksClueChip(),
+  "fuse.svg": fireworksFuseChip(),
+  "cover.svg": fireworksCover(),
+});
+
+function svg(width: number, height: number, body: string): string {
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">\n` +
+    body +
+    `\n</svg>\n`
+  );
+}
+
+// ---------------------------------------------------------------- by pack
+
+/** Every pack's art, by pack and then by path in its assets folder. */
 // ---------------------------------------------------------------- arcana
 
 const ARCANA_CARD = [400, 660] as const;
@@ -800,17 +1152,7 @@ export const arcanaArt = (): Record<string, string> => ({
   "cover.svg": arcanaCover(),
 });
 
-function svg(width: number, height: number, body: string): string {
-  return (
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">\n` +
-    body +
-    `\n</svg>\n`
-  );
-}
 
-// ---------------------------------------------------------------- by pack
-
-/** Every pack's art, by pack and then by path in its assets folder. */
 export function art(): Record<string, Record<string, string>> {
   const cards = { "cards.svg": cardSheet(), "back.svg": cardBack() };
   return {
@@ -821,7 +1163,9 @@ export function art(): Record<string, Record<string, string>> {
     backgammon: { "board.svg": backgammonBoard() },
     hexbugs: hexbugsArt(),
     "four-in-a-row": fourInARowArt(),
+    "four-walls": fourWallsArt(),
     dominoes: dominoesArt(),
     arcana: arcanaArt(),
+    fireworks: fireworksArt(),
   };
 }

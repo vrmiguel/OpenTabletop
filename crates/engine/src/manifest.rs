@@ -121,6 +121,9 @@ pub struct Prototype {
     pub states: IndexMap<String, Value>,
     #[serde(default)]
     pub fixed: bool,
+    /// Chosen for its owner as soon as it can go somewhere; only the client cares.
+    #[serde(default)]
+    pub ready: bool,
     #[serde(default)]
     pub physics: Option<bool>,
 }
@@ -148,6 +151,14 @@ pub enum Visibility {
 pub enum Faces {
     Up,
     Down,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum HandVisibility {
+    #[default]
+    Owner,
+    Others,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -240,6 +251,8 @@ pub struct PileZone {
 #[serde(rename_all = "camelCase")]
 pub struct HandZone {
     pub owner: String,
+    #[serde(default)]
+    pub visibility: HandVisibility,
     #[serde(default)]
     pub take_by: TakeBy,
 }

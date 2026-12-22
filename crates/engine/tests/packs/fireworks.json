@@ -1,0 +1,499 @@
+{
+  "id": "org.tabletop.fireworks",
+  "name": "Fireworks",
+  "about": "Plays like Hanabi, a game by Antoine Bauza.",
+  "version": "0.1.0",
+  "sdk": 0,
+  "seats": [
+    {
+      "id": "p1",
+      "name": "Player 1",
+      "color": "#c94238",
+      "side": 0
+    },
+    {
+      "id": "p2",
+      "name": "Player 2",
+      "color": "#2b7ab8",
+      "side": 144
+    },
+    {
+      "id": "p3",
+      "name": "Player 3",
+      "color": "#2d8a5b",
+      "side": 216
+    },
+    {
+      "id": "p4",
+      "name": "Player 4",
+      "color": "#d49a24",
+      "side": 72
+    },
+    {
+      "id": "p5",
+      "name": "Player 5",
+      "color": "#8b4fa8",
+      "side": 288
+    }
+  ],
+  "minPlayers": 2,
+  "assets": {
+    "faces": {
+      "kind": "cardSheet",
+      "path": "cards.svg",
+      "cols": 5,
+      "rows": 5,
+      "back": "back"
+    },
+    "back": {
+      "kind": "image",
+      "path": "back.svg"
+    },
+    "cover": {
+      "kind": "image",
+      "path": "cover.svg"
+    },
+    "clue": {
+      "kind": "image",
+      "path": "clue.svg"
+    },
+    "fuse": {
+      "kind": "image",
+      "path": "fuse.svg"
+    }
+  },
+  "prototypes": {
+    "R1": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          8.2
+        ],
+        "sheet": "faces",
+        "index": 0
+      }
+    },
+    "R2": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          8.2
+        ],
+        "sheet": "faces",
+        "index": 1
+      }
+    },
+    "R3": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          8.2
+        ],
+        "sheet": "faces",
+        "index": 2
+      }
+    },
+    "R4": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          8.2
+        ],
+        "sheet": "faces",
+        "index": 3
+      }
+    },
+    "R5": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          8.2
+        ],
+        "sheet": "faces",
+        "index": 4
+      }
+    },
+    "Y1": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          8.2
+        ],
+        "sheet": "faces",
+        "index": 5
+      }
+    },
+    "Y2": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          8.2
+        ],
+        "sheet": "faces",
+        "index": 6
+      }
+    },
+    "Y3": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          8.2
+        ],
+        "sheet": "faces",
+        "index": 7
+      }
+    },
+    "Y4": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          8.2
+        ],
+        "sheet": "faces",
+        "index": 8
+      }
+    },
+    "Y5": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          8.2
+        ],
+        "sheet": "faces",
+        "index": 9
+      }
+    },
+    "G1": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          8.2
+        ],
+        "sheet": "faces",
+        "index": 10
+      }
+    },
+    "G2": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          8.2
+        ],
+        "sheet": "faces",
+        "index": 11
+      }
+    },
+    "G3": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          8.2
+        ],
+        "sheet": "faces",
+        "index": 12
+      }
+    },
+    "G4": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          8.2
+        ],
+        "sheet": "faces",
+        "index": 13
+      }
+    },
+    "G5": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          8.2
+        ],
+        "sheet": "faces",
+        "index": 14
+      }
+    },
+    "B1": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          8.2
+        ],
+        "sheet": "faces",
+        "index": 15
+      }
+    },
+    "B2": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          8.2
+        ],
+        "sheet": "faces",
+        "index": 16
+      }
+    },
+    "B3": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          8.2
+        ],
+        "sheet": "faces",
+        "index": 17
+      }
+    },
+    "B4": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          8.2
+        ],
+        "sheet": "faces",
+        "index": 18
+      }
+    },
+    "B5": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          8.2
+        ],
+        "sheet": "faces",
+        "index": 19
+      }
+    },
+    "W1": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          8.2
+        ],
+        "sheet": "faces",
+        "index": 20
+      }
+    },
+    "W2": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          8.2
+        ],
+        "sheet": "faces",
+        "index": 21
+      }
+    },
+    "W3": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          8.2
+        ],
+        "sheet": "faces",
+        "index": 22
+      }
+    },
+    "W4": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          8.2
+        ],
+        "sheet": "faces",
+        "index": 23
+      }
+    },
+    "W5": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          5.8,
+          8.2
+        ],
+        "sheet": "faces",
+        "index": 24
+      }
+    },
+    "clue-token": {
+      "appearance": {
+        "shape": "token",
+        "diameter": 1.7,
+        "height": 0.35,
+        "color": "#225ea8",
+        "image": "clue"
+      },
+      "fixed": true
+    },
+    "fuse-token": {
+      "appearance": {
+        "shape": "token",
+        "diameter": 1.9,
+        "height": 0.35,
+        "color": "#b8322a",
+        "image": "fuse"
+      },
+      "fixed": true
+    }
+  },
+  "zones": {
+    "red": {
+      "kind": "pile",
+      "at": [
+        -14,
+        -7.5
+      ],
+      "faces": "up",
+      "fan": [
+        0,
+        -0.25
+      ]
+    },
+    "yellow": {
+      "kind": "pile",
+      "at": [
+        -7,
+        -7.5
+      ],
+      "faces": "up",
+      "fan": [
+        0,
+        -0.25
+      ]
+    },
+    "green": {
+      "kind": "pile",
+      "at": [
+        0,
+        -7.5
+      ],
+      "faces": "up",
+      "fan": [
+        0,
+        -0.25
+      ]
+    },
+    "blue": {
+      "kind": "pile",
+      "at": [
+        7,
+        -7.5
+      ],
+      "faces": "up",
+      "fan": [
+        0,
+        -0.25
+      ]
+    },
+    "white": {
+      "kind": "pile",
+      "at": [
+        14,
+        -7.5
+      ],
+      "faces": "up",
+      "fan": [
+        0,
+        -0.25
+      ]
+    },
+    "deck": {
+      "kind": "pile",
+      "at": [
+        -14,
+        7
+      ],
+      "faces": "down"
+    },
+    "play": {
+      "kind": "pile",
+      "at": [
+        -5,
+        7
+      ],
+      "faces": "up"
+    },
+    "discard": {
+      "kind": "pile",
+      "at": [
+        4,
+        7
+      ],
+      "faces": "up",
+      "fan": [
+        0.15,
+        0
+      ]
+    },
+    "clues": {
+      "kind": "area",
+      "at": [
+        14,
+        4.5
+      ],
+      "size": [
+        8.5,
+        5
+      ]
+    },
+    "fuses": {
+      "kind": "area",
+      "at": [
+        14,
+        10.5
+      ],
+      "size": [
+        8.5,
+        3
+      ]
+    },
+    "hand-p1": {
+      "kind": "hand",
+      "owner": "p1",
+      "visibility": "others"
+    },
+    "hand-p2": {
+      "kind": "hand",
+      "owner": "p2",
+      "visibility": "others"
+    },
+    "hand-p3": {
+      "kind": "hand",
+      "owner": "p3",
+      "visibility": "others"
+    },
+    "hand-p4": {
+      "kind": "hand",
+      "owner": "p4",
+      "visibility": "others"
+    },
+    "hand-p5": {
+      "kind": "hand",
+      "owner": "p5",
+      "visibility": "others"
+    }
+  }
+}

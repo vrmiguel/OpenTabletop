@@ -17,6 +17,7 @@ import {
   button,
   defineGame,
   defineManifest,
+  row,
   text,
   type DeepReadonly,
   type HandleCtx,
@@ -136,6 +137,8 @@ type State = {
   called: Seat | null;
   /** Seat sitting on 1 card who forgot to call Arcana (catchable for +2 until next action). */
   vulnerable: Seat | null;
+  /** Seats who called Arcana for the last card they hold (or held). */
+  announced: Seat[];
 };
 
 // ---------------------------------------------------------------- cards
@@ -294,6 +297,7 @@ export default defineGame(manifest, {
       drawnCard: null,
       called: null,
       vulnerable: null,
+      announced: [],
     };
   },
 
@@ -307,6 +311,7 @@ export default defineGame(manifest, {
     if (intent.kind === "button" && intent.button === "call-arcana") {
       if (state.vulnerable === actor) {
         state.vulnerable = null;
+        state.announced.push(actor);
         ctx.log(`${name(actor)} calls Arcana!`);
         return;
       }
@@ -423,7 +428,8 @@ export default defineGame(manifest, {
         return finishWin(ctx, seat);
       }
       if (remaining === 1) {
-        if (state.called === seat) state.called = null;
+        state.announced = state.announced.filter((s) => s !== seat);
+        if (state.called === seat) state.announced.push(seat);
         else state.vulnerable = seat;
       }
       state.called = null;
@@ -548,7 +554,7 @@ export default defineGame(manifest, {
 
     const playerRows: (string | number)[][] = ring(seats).map((s) => {
       const count = table.pile(hand(s)).objects.length;
-      const mark = count === 1 && !result ? " (Arcana!)" : s === state.turn && !result ? " *" : "";
+      const mark = count === 1 && state.announced.includes(s) && !result ? " (Arcana!)" : s === state.turn && !result ? " *" : "";
       return [`${name(s)}${mark}`, count];
     });
 
@@ -578,10 +584,11 @@ export default defineGame(manifest, {
           { kind: "table", rows: infoRows },
           text("Hands", "muted"),
           { kind: "table", rows: playerRows },
-          ...actions,
         ],
       },
     ];
+    // At the bottom, where they're in sight on a phone too.
+    if (actions.length) panels.push({ id: "actions", place: "bottom", body: [row(...actions)] });
 
     if (!result && seat === state.turn && state.choosing) {
       panels.push({

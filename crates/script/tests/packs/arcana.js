@@ -32,6 +32,7 @@ var pack = (() => {
     label,
     ...opts
   });
+  var row = (...children) => ({ kind: "row", children });
 
   // sdk/src/index.ts
   function defineManifest(manifest2) {
@@ -238,7 +239,8 @@ var pack = (() => {
         pendingDraw: 0,
         drawnCard: null,
         called: null,
-        vulnerable: null
+        vulnerable: null,
+        announced: []
       };
     },
     handle(intent, ctx) {
@@ -248,6 +250,7 @@ var pack = (() => {
       if (intent.kind === "button" && intent.button === "call-arcana") {
         if (state.vulnerable === actor) {
           state.vulnerable = null;
+          state.announced.push(actor);
           ctx.log(`${name(actor)} calls Arcana!`);
           return;
         }
@@ -350,7 +353,8 @@ var pack = (() => {
           return finishWin(ctx, seat);
         }
         if (remaining === 1) {
-          if (state.called === seat) state.called = null;
+          state.announced = state.announced.filter((s) => s !== seat);
+          if (state.called === seat) state.announced.push(seat);
           else state.vulnerable = seat;
         }
         state.called = null;
@@ -462,7 +466,7 @@ var pack = (() => {
       if (state.pendingDraw > 0) infoRows.push(["Penalty", `+${state.pendingDraw}`]);
       const playerRows = ring(seats).map((s) => {
         const count = table.pile(hand(s)).objects.length;
-        const mark = count === 1 && !result ? " (Arcana!)" : s === state.turn && !result ? " *" : "";
+        const mark = count === 1 && state.announced.includes(s) && !result ? " (Arcana!)" : s === state.turn && !result ? " *" : "";
         return [`${name(s)}${mark}`, count];
       });
       const actions = [];
@@ -487,11 +491,11 @@ var pack = (() => {
           body: [
             { kind: "table", rows: infoRows },
             text("Hands", "muted"),
-            { kind: "table", rows: playerRows },
-            ...actions
+            { kind: "table", rows: playerRows }
           ]
         }
       ];
+      if (actions.length) panels.push({ id: "actions", place: "bottom", body: [row(...actions)] });
       if (!result && seat === state.turn && state.choosing) {
         panels.push({
           id: "choose-suit",

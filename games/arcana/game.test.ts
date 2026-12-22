@@ -30,6 +30,7 @@ const baseState = (turn: Seat = "p1") => ({
   drawnCard: null,
   called: null,
   vulnerable: null,
+  announced: [],
 });
 
 test("setup builds a 108-card deck, deals 7 each, starts on a number card, keeps hands private", () => {
@@ -218,6 +219,30 @@ test("calling and catching Arcana at 1 card", () => {
   assert.ok(h.press("p2", "call-arcana").ok);
   assert.ok(h.move("p2", handOf(h, "p2").find((c) => c.proto === "W_3")!.id, { zone: "discard" }).ok);
   assert.equal(h.state.vulnerable, null);
+});
+
+test("the panel says Arcana! only of those who called, and buttons are at the bottom", () => {
+  const h = rigged(({ table, setActive }) => {
+    table.spawn("W_1", { zone: "discard" });
+    table.spawn("W_2", { zone: "hand-p1" });
+    table.spawn("C_9", { zone: "hand-p1" });
+    table.spawn("W_3", { zone: "hand-p2" });
+    table.spawn("S_8", { zone: "hand-p2" });
+    setActive(["p1"]);
+    return baseState("p1");
+  });
+  const panel = (place: string) => JSON.stringify(h.ui("p2").filter((p) => p.place === place));
+  assert.ok(h.move("p1", handOf(h, "p1").find((c) => c.proto === "W_2")!.id, { zone: "discard" }).ok);
+  assert.doesNotMatch(panel("left"), /Arcana!/, "p1 holds one card, but hasn't called");
+  assert.match(panel("bottom"), /catch-arcana/);
+  assert.doesNotMatch(panel("left"), /button/);
+
+  assert.ok(h.press("p1", "call-arcana").ok, "a late call, before anyone catches it");
+  assert.match(panel("left"), /Player 1 \(Arcana!\)/);
+
+  assert.ok(h.press("p2", "call-arcana").ok);
+  assert.ok(h.move("p2", handOf(h, "p2").find((c) => c.proto === "W_3")!.id, { zone: "discard" }).ok);
+  assert.match(panel("left"), /Player 2 \(Arcana!\)/);
 });
 
 test("winning on a Wild ends immediately without opening the suit modal and scores opponents' cards", () => {

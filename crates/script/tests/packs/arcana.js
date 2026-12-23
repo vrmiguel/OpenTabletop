@@ -161,6 +161,7 @@ var pack = (() => {
     return suitOf(card) === activeSuit || rankOf(card) === rankOf(top);
   }
   var canPlay = (table, state, seat) => table.pile(hand(seat)).objects.some((c) => playable(table, state, c.proto));
+  var canCallFirst = (table, state, seat) => seat === state.turn && !state.choosing && state.called !== seat && table.pile(hand(seat)).objects.length === 2 && canPlay(table, state, seat);
   var canDraw = (table) => table.pile("stock").objects.length > 0 || table.pile("discard").objects.length > 1;
   var canPass = (table, state, seat) => !state.choosing && state.drawnCard === null && state.pendingDraw === 0 && seat === state.turn && !canPlay(table, state, seat) && !canDraw(table);
   function reshuffleIfEmpty(ctx) {
@@ -186,6 +187,7 @@ var pack = (() => {
     return drawn;
   }
   function advance(ctx, steps = 1) {
+    reshuffleIfEmpty(ctx);
     ctx.state.turn = stepSeat(ctx.seats, ctx.state.turn, ctx.state.direction, steps);
     ctx.setActive([ctx.state.turn]);
   }
@@ -254,7 +256,7 @@ var pack = (() => {
           ctx.log(`${name(actor)} calls Arcana!`);
           return;
         }
-        if (actor === state.turn && !state.choosing && table.pile(hand(actor)).objects.length === 2 && state.called !== actor) {
+        if (canCallFirst(table, state, actor)) {
           state.called = actor;
           ctx.log(`${name(actor)} calls Arcana!`);
           return;
@@ -412,9 +414,6 @@ var pack = (() => {
           ctx.log(`${name(seat)} draws ${n} cards`);
           return advance(ctx, 1);
         }
-        if (canPlay(table, state, seat)) {
-          return ctx.reject("You have a card you can play.");
-        }
         ctx.perform();
         ctx.log(`${name(seat)} draws a card`);
         ctx.log(`You drew ${cardLabel(card)}`, { to: [seat] });
@@ -437,7 +436,7 @@ var pack = (() => {
       }
       if (where === "stock") {
         const isTop = table.pile("stock").top()?.id === card.id;
-        return isTop && (state.pendingDraw > 0 || !canPlay(table, state, seat)) ? [{ zone: hand(seat) }] : [];
+        return isTop ? [{ zone: hand(seat) }] : [];
       }
       if (where === hand(seat) && playable(table, state, card.proto)) return [{ zone: "discard" }];
       return [];
@@ -451,7 +450,7 @@ var pack = (() => {
       if (state.pendingDraw > 0) {
         return canPlay(table, state, seat) ? `Stack a draw card or draw ${state.pendingDraw}` : `Draw ${state.pendingDraw} cards`;
       }
-      if (canPlay(table, state, seat)) return `Your turn: play a card${activeSuit}`;
+      if (canPlay(table, state, seat)) return `Your turn: play a card${canDraw(table) ? " or draw" : ""}${activeSuit}`;
       if (canDraw(table)) return `Draw a card from the stock${activeSuit}`;
       return "Pass";
     },
@@ -471,9 +470,7 @@ var pack = (() => {
       });
       const actions = [];
       if (!result && seat !== null && seats.includes(seat)) {
-        const myCount = table.pile(hand(seat)).objects.length;
-        const canCall = state.vulnerable === seat || seat === state.turn && !state.choosing && myCount === 2 && state.called !== seat;
-        if (canCall) actions.push(button("call-arcana", "Call Arcana!", { primary: true }));
+        if (state.vulnerable === seat || canCallFirst(table, state, seat)) actions.push(button("call-arcana", "Call Arcana!", { primary: true }));
         if (state.vulnerable !== null && state.vulnerable !== seat) {
           actions.push(button("catch-arcana", `Catch ${name(state.vulnerable)} (+2)`, { primary: true }));
         }

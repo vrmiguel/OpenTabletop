@@ -161,6 +161,55 @@ test("draw one: unplayable draw passes turn; playable draw allows playing it or 
   assert.equal(h.state.turn, "p1");
 });
 
+test("you may draw instead of playing, which ends your turn unless the card drawn can be played", () => {
+  const h = rigged(({ table, setActive }) => {
+    table.spawn("W_5", { zone: "discard" });
+    // Each could play: p1 a wild, p2 the same suit.
+    for (const card of ["W4", "C_1", "S_2"] as const) table.spawn(card, { zone: "hand-p1" });
+    for (const card of ["W_1", "C_3"] as const) table.spawn(card, { zone: "hand-p2" });
+    for (const card of ["S_9", "W_2", "C_9"] as const) table.spawn(card, { zone: "stock" });
+    setActive(["p1"]);
+    return baseState("p1");
+  });
+  const draw = (seat: Seat) => {
+    const top = h.table.pile("stock").top()!;
+    assert.deepEqual(h.hints(seat, top.id), [{ zone: `hand-${seat}` }]);
+    assert.ok(h.move(seat, top.id, { zone: `hand-${seat}` }).ok);
+    return top.id;
+  };
+  assert.equal(h.status("p1"), "Your turn: play a card or draw");
+  draw("p1");
+  assert.equal(handOf(h, "p1").length, 4, "they keep the wild and what they drew");
+  assert.equal(h.state.turn, "p2");
+
+  // A card that can be played: that one or none, and never a second draw.
+  const drawn = draw("p2");
+  assert.equal(h.state.turn, "p2");
+  const other = handOf(h, "p2").find((c) => c.proto === "W_1")!;
+  assert.equal(h.move("p2", other.id, { zone: "discard" }).ok, false);
+  const next = h.table.pile("stock").top()!;
+  assert.deepEqual(h.hints("p2", next.id), []);
+  assert.equal(h.move("p2", next.id, { zone: "hand-p2" }).ok, false);
+  assert.ok(h.move("p2", drawn, { zone: "discard" }).ok);
+  assert.equal(h.state.turn, "p1");
+});
+
+test("an empty stock is filled again as soon as a card is played", () => {
+  const h = rigged(({ table, setActive }) => {
+    table.spawn("W_5", { zone: "discard" });
+    for (const card of ["W_1", "C_2", "C_3"] as const) table.spawn(card, { zone: "hand-p1" });
+    for (const card of ["P_7", "S_8"] as const) table.spawn(card, { zone: "hand-p2" });
+    setActive(["p1"]);
+    return baseState("p1");
+  });
+  assert.equal(h.status("p1"), "Your turn: play a card", "there's nothing to draw");
+  assert.ok(h.move("p1", handOf(h, "p1").find((c) => c.proto === "W_1")!.id, { zone: "discard" }).ok);
+  // p2 can't play, so must be able to draw.
+  const top = h.table.pile("stock").top()!;
+  assert.deepEqual(h.hints("p2", top.id), [{ zone: "hand-p2" }]);
+  assert.ok(h.move("p2", top.id, { zone: "hand-p2" }).ok);
+});
+
 test("stacking mode accumulates +2 and +4 penalties", () => {
   const h = rigged(
     ({ table, setActive }) => {
@@ -219,6 +268,28 @@ test("calling and catching Arcana at 1 card", () => {
   assert.ok(h.press("p2", "call-arcana").ok);
   assert.ok(h.move("p2", handOf(h, "p2").find((c) => c.proto === "W_3")!.id, { zone: "discard" }).ok);
   assert.equal(h.state.vulnerable, null);
+});
+
+test("Arcana can be called at two cards only with one to play", () => {
+  const h = rigged(({ table, setActive }) => {
+    table.spawn("S_2", { zone: "discard" });
+    for (const card of ["P_5", "C_7"] as const) table.spawn(card, { zone: "hand-p1" });
+    for (const card of ["S_5", "C_8"] as const) table.spawn(card, { zone: "hand-p2" });
+    for (const card of ["W_9", "P_9"] as const) table.spawn(card, { zone: "stock" });
+    setActive(["p1"]);
+    return baseState("p1");
+  });
+  const offered = (seat: Seat) => buttonsIn(h.ui(seat)).some((b) => b.id === "call-arcana");
+  const draw = (seat: Seat) => assert.ok(h.move(seat, h.table.pile("stock").top()!.id, { zone: `hand-${seat}` }).ok);
+  assert.equal(offered("p1"), false);
+  assert.equal(h.press("p1", "call-arcana").ok, false);
+  draw("p1");
+  assert.equal(offered("p2"), true);
+  assert.ok(h.press("p2", "call-arcana").ok);
+  // Drawing after all takes the call back.
+  draw("p2");
+  assert.equal(h.state.turn, "p1");
+  assert.equal(h.state.called, null);
 });
 
 test("the panel says Arcana! only of those who called, and buttons are at the bottom", () => {

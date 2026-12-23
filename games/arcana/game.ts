@@ -7,11 +7,11 @@
 //
 // Deal 7 cards each and turn up a number card to start the discard pile. On
 // your turn, match the top card's suit or rank, or play a wild Major Arcana.
-// When you cannot play, draw one card from the stock; if it is playable you may
-// play it right away or keep it and pass. Call Arcana when down to one card
-// (or before playing your second-to-last card), or another player can catch you
-// for +2 cards before the next play. First to empty their hand wins and scores
-// the points left in opponents' hands.
+// If you cannot play, or would rather not, draw one card from the stock; if it
+// is playable you may play it right away or keep it and pass. Call Arcana when
+// down to one card (or before playing your second-to-last card), or another
+// player can catch you for +2 cards before the next play. First to empty their
+// hand wins and scores the points left in opponents' hands.
 
 import {
   button,
@@ -199,6 +199,14 @@ function playable(table: SeenTable<N>, state: DeepReadonly<State>, card: Card | 
 const canPlay = (table: SeenTable<N>, state: DeepReadonly<State>, seat: Seat) =>
   table.pile(hand(seat)).objects.some((c) => playable(table, state, c.proto));
 
+/** Calling Arcana before playing down to one card: only with a card to play. */
+const canCallFirst = (table: SeenTable<N>, state: DeepReadonly<State>, seat: Seat) =>
+  seat === state.turn &&
+  !state.choosing &&
+  state.called !== seat &&
+  table.pile(hand(seat)).objects.length === 2 &&
+  canPlay(table, state, seat);
+
 const canDraw = (table: SeenTable<N>) =>
   table.pile("stock").objects.length > 0 || table.pile("discard").objects.length > 1;
 
@@ -235,6 +243,8 @@ function drawCards(ctx: HandleCtx<State, N>, seat: Seat, count: number): Card[] 
 }
 
 function advance(ctx: HandleCtx<State, N>, steps = 1) {
+  // A card just played may be what lets an empty stock be filled again.
+  reshuffleIfEmpty(ctx);
   ctx.state.turn = stepSeat(ctx.seats, ctx.state.turn, ctx.state.direction, steps);
   ctx.setActive([ctx.state.turn]);
 }
@@ -315,7 +325,7 @@ export default defineGame(manifest, {
         ctx.log(`${name(actor)} calls Arcana!`);
         return;
       }
-      if (actor === state.turn && !state.choosing && table.pile(hand(actor)).objects.length === 2 && state.called !== actor) {
+      if (canCallFirst(table, state, actor)) {
         state.called = actor;
         ctx.log(`${name(actor)} calls Arcana!`);
         return;
@@ -491,10 +501,6 @@ export default defineGame(manifest, {
         return advance(ctx, 1);
       }
 
-      if (canPlay(table, state, seat)) {
-        return ctx.reject("You have a card you can play.");
-      }
-
       ctx.perform();
       ctx.log(`${name(seat)} draws a card`);
       ctx.log(`You drew ${cardLabel(card)}`, { to: [seat] });
@@ -520,7 +526,7 @@ export default defineGame(manifest, {
     }
     if (where === "stock") {
       const isTop = table.pile("stock").top()?.id === card.id;
-      return isTop && (state.pendingDraw > 0 || !canPlay(table, state, seat)) ? [{ zone: hand(seat) }] : [];
+      return isTop ? [{ zone: hand(seat) }] : [];
     }
     if (where === hand(seat) && playable(table, state, card.proto)) return [{ zone: "discard" }];
     return [];
@@ -537,7 +543,7 @@ export default defineGame(manifest, {
         ? `Stack a draw card or draw ${state.pendingDraw}`
         : `Draw ${state.pendingDraw} cards`;
     }
-    if (canPlay(table, state, seat)) return `Your turn: play a card${activeSuit}`;
+    if (canPlay(table, state, seat)) return `Your turn: play a card${canDraw(table) ? " or draw" : ""}${activeSuit}`;
     if (canDraw(table)) return `Draw a card from the stock${activeSuit}`;
     return "Pass";
   },
@@ -560,11 +566,7 @@ export default defineGame(manifest, {
 
     const actions: UiNode[] = [];
     if (!result && seat !== null && seats.includes(seat)) {
-      const myCount = table.pile(hand(seat)).objects.length;
-      const canCall =
-        state.vulnerable === seat ||
-        (seat === state.turn && !state.choosing && myCount === 2 && state.called !== seat);
-      if (canCall) actions.push(button("call-arcana", "Call Arcana!", { primary: true }));
+      if (state.vulnerable === seat || canCallFirst(table, state, seat)) actions.push(button("call-arcana", "Call Arcana!", { primary: true }));
       if (state.vulnerable !== null && state.vulnerable !== seat) {
         actions.push(button("catch-arcana", `Catch ${name(state.vulnerable)} (+2)`, { primary: true }));
       }

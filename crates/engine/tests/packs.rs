@@ -8,7 +8,7 @@ use opentabletop_engine::{
     Action, Cell, Filter, Location, Manifest, Room, RoomConfig, SpawnOptions, Verdict,
 };
 
-const PACKS: [(&str, &str); 12] = [
+const PACKS: [(&str, &str); 13] = [
     ("arcana", include_str!("packs/arcana.json")),
     ("backgammon", include_str!("packs/backgammon.json")),
     ("checkers", include_str!("packs/checkers.json")),
@@ -21,6 +21,7 @@ const PACKS: [(&str, &str); 12] = [
     ("four-walls", include_str!("packs/four-walls.json")),
     ("goofspiel", include_str!("packs/goofspiel.json")),
     ("hexbugs", include_str!("packs/hexbugs.json")),
+    ("ludo", include_str!("packs/ludo.json")),
 ];
 
 fn pack(name: &str) -> Arc<Manifest> {
@@ -78,11 +79,31 @@ fn details_the_engine_relies_on_survive_the_trip() {
     let arcana = pack("arcana");
     assert_eq!(arcana.prototypes.len(), 54);
     assert_eq!(arcana.options["stacking"].default, "off");
+    let ludo = pack("ludo");
+    let Zone::Grid(track) = &ludo.zones["board"] else {
+        panic!("a grid")
+    };
+    assert!(track.share);
+    assert_eq!(
+        track.routes.iter().map(Vec::len).collect::<Vec<_>>(),
+        [57; 4]
+    );
+    assert!(ludo.prototypes["die"].quick);
     let fireworks = pack("fireworks");
     let Zone::Hand(hand) = &fireworks.zones["hand-p1"] else {
         panic!("a hand")
     };
     assert_eq!(hand.visibility, HandVisibility::Others);
+}
+
+#[test]
+fn a_route_over_a_cell_that_cannot_be_used_is_refused() {
+    let (_, json) = PACKS.iter().find(|(n, _)| *n == "ludo").unwrap();
+    let mut manifest: serde_json::Value = serde_json::from_str(json).unwrap();
+    // The corner is part of a yard, not of anyone's way.
+    manifest["zones"]["board"]["routes"][0][3] = serde_json::json!({ "col": 0, "row": 0 });
+    let error = Manifest::from_value(manifest).unwrap_err().to_string();
+    assert!(error.contains("column 0, row 0"), "{error}");
 }
 
 #[test]

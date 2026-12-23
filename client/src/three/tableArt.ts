@@ -129,7 +129,7 @@ export function drawTable(scene: THREE.Scene, layout: Layout): TableArt {
           faint(points);
           break;
         }
-        const stacking = (zone.capacity ?? 1) > 1;
+        const stacking = (zone.capacity ?? 1) > 1 && !zone.share;
         // Squares and points of my own, until the board under them shows its art.
         const cells = new THREE.Group();
         scene.add(cells);
@@ -162,7 +162,7 @@ export function drawTable(scene: THREE.Scene, layout: Layout): TableArt {
               point.position.z = (-away * zone.cell) / 2;
               point.receiveShadow = true;
               cells.add(place(point, x, z, zone.rotation ?? 0));
-            } else {
+            } else if (usable) {
               const dark = (col + row) % 2 === 0;
               cells.add(place(flat(zone.cell, zone.cell, dark ? "#6f4a30" : "#e8d5b0"), x, z, zone.rotation ?? 0));
             }
@@ -178,6 +178,7 @@ export function drawTable(scene: THREE.Scene, layout: Layout): TableArt {
       }
       case "area": {
         const [w, d] = zone.size;
+        if (zone.unmarked) break;
         place(flat(w, d, "#ffffff", 0.06), zone.at[0], zone.at[1], zone.rotation ?? 0);
         place(outline(w, d), zone.at[0], zone.at[1], zone.rotation ?? 0);
         const [ox, oz] = turn([0, d / 2 + 1.2], zone.rotation ?? 0);

@@ -1,7 +1,8 @@
 // The packs' own art, drawn here so that it's ours to give away: card faces
 // and backs, and boards. `npm run art` writes it into each pack's assets
 // folder; games/assets.test.ts fails while it is out of date. Chess's pieces
-// are models built with zizi3d from games/chess/art/ (`npm run pieces`).
+// and Ludo's pawns are models built with zizi3d from their games' art/ folders
+// (`npm run pieces`).
 //
 // Images are SVG, in tenths of a millimetre for cards and millimetres for
 // boards; a board's image is its top face, with the top of the image toward
@@ -838,6 +839,152 @@ export const fireworksArt = (): Record<string, string> => ({
   "cover.svg": fireworksCover(),
 });
 
+// ---------------------------------------------------------------- ludo
+
+/** Clockwise from the yard at the bottom left of the board. */
+const LUDO = {
+  red: ["#cf3a30", "#8f1f18", "#e8897f"],
+  green: ["#2f9552", "#1a6335", "#85c79a"],
+  yellow: ["#ecb92c", "#a87a0c", "#f5dc8d"],
+  blue: ["#2f6cc8", "#1a4387", "#87abe3"],
+} as const;
+type LudoColour = keyof typeof LUDO;
+const LUDO_ORDER = Object.keys(LUDO) as LudoColour[];
+const LUDO_PAPER = "#f6eeda";
+const LUDO_INK = "#4b3a29";
+
+/** A five-pointed star round (x, y). */
+function ludoStar(x: number, y: number, r: number): string {
+  const points = Array.from({ length: 10 }, (_, i) => {
+    const a = (i * Math.PI) / 5 - Math.PI / 2;
+    const d = i % 2 ? r * 0.45 : r;
+    return `${(x + d * Math.cos(a)).toFixed(2)},${(y + d * Math.sin(a)).toFixed(2)}`;
+  });
+  return points.join(" ");
+}
+
+/**
+ * A quarter of the board, as its seat sees it: the yard at its left, its start
+ * square, its column up to home, and the arm in front of it. `u` is a square;
+ * the origin is the middle of the board. Turned three times, it's all of it.
+ */
+function ludoQuarter(colour: LudoColour, u: number): string {
+  const [face, edge, pale] = LUDO[colour];
+  const parts: string[] = [];
+  // The yard: a plate with a well for each piece, and a tray of cloth for the die.
+  const [cx, cy] = [-4.5 * u, 4.5 * u];
+  const plate = (inset: number, rx: number, look: string) =>
+    `<rect x="${cx - 3 * u + inset * u}" y="${cy - 3 * u + inset * u}" width="${(6 - 2 * inset) * u}" height="${(6 - 2 * inset) * u}" rx="${rx * u}" ${look}/>`;
+  parts.push(
+    plate(0.06, 0.35, `fill="${face}" stroke="${edge}" stroke-width="${0.05 * u}"`),
+    plate(0.26, 0.24, `fill="none" stroke="${pale}" stroke-opacity="0.75" stroke-width="${0.035 * u}"`),
+  );
+  // Lines from well to well, behind them.
+  parts.push(plate(1.5, 0, `fill="none" stroke="${pale}" stroke-opacity="0.55" stroke-width="${0.1 * u}"`));
+  for (const dx of [-1.5, 1.5]) {
+    for (const dy of [-1.5, 1.5]) {
+      const at = `cx="${cx + dx * u}" cy="${cy + dy * u}"`;
+      parts.push(
+        `<circle ${at} r="${0.72 * u}" fill="${edge}"/>`,
+        `<circle ${at} r="${0.64 * u}" fill="${LUDO_PAPER}"/>`,
+        `<circle ${at} r="${0.5 * u}" fill="none" stroke="${face}" stroke-width="${0.045 * u}"/>`,
+      );
+    }
+  }
+  parts.push(
+    `<rect x="${cx - 1.06 * u}" y="${cy - 1.06 * u}" width="${2.12 * u}" height="${2.12 * u}" rx="${0.22 * u}" fill="${edge}"/>`,
+    `<rect x="${cx - 0.98 * u}" y="${cy - 0.98 * u}" width="${1.96 * u}" height="${1.96 * u}" rx="${0.16 * u}" fill="#24493a"/>`,
+  );
+  // The arm in front: three columns of six, by column from the left and row from the middle out.
+  for (let col = -1; col <= 1; col++) {
+    for (let row = 0; row < 6; row++) {
+      const [x, y] = [(col - 0.5) * u, (1.5 + row) * u];
+      const start = col === -1 && row === 4;
+      const own = start || (col === 0 && row < 5);
+      parts.push(
+        `<rect x="${x + 0.05 * u}" y="${y + 0.05 * u}" width="${0.9 * u}" height="${0.9 * u}" rx="${0.12 * u}" ` +
+          `fill="${own ? face : LUDO_PAPER}" stroke="${own ? edge : LUDO_INK}" stroke-opacity="${own ? 1 : 0.55}" stroke-width="${0.035 * u}"/>`,
+      );
+      const [mx, my] = [x + u / 2, y + u / 2];
+      if (start) {
+        // Up and away: where a piece comes out, and which way it goes.
+        parts.push(
+          `<path d="M${mx},${my + 0.27 * u} V${my - 0.1 * u} M${mx - 0.2 * u},${my - 0.06 * u} L${mx},${my - 0.27 * u} L${mx + 0.2 * u},${my - 0.06 * u}" ` +
+            `fill="none" stroke="${LUDO_PAPER}" stroke-width="${0.1 * u}" stroke-linecap="round" stroke-linejoin="round"/>`,
+        );
+      } else if (col === 1 && row === 3) {
+        parts.push(`<polygon points="${ludoStar(mx, my + 0.02 * u, 0.33 * u)}" fill="#d9a73a" stroke="#8a6416" stroke-width="${0.035 * u}" stroke-linejoin="round"/>`);
+      } else if (col === 0 && row === 5) {
+        // Where this colour turns up its own column.
+        parts.push(
+          `<path d="M${mx - 0.2 * u},${my + 0.1 * u} L${mx},${my - 0.12 * u} L${mx + 0.2 * u},${my + 0.1 * u}" fill="none" stroke="${face}" stroke-width="${0.11 * u}" stroke-linecap="round" stroke-linejoin="round"/>`,
+        );
+      }
+    }
+  }
+  // Home: a quarter of the middle.
+  parts.push(
+    `<path d="M0,0 L${-1.46 * u},${1.46 * u} H${1.46 * u} Z" fill="${face}" stroke="${LUDO_PAPER}" stroke-width="${0.07 * u}" stroke-linejoin="round"/>`,
+    `<path d="M0,${0.38 * u} L${-0.92 * u},${1.3 * u} H${0.92 * u} Z" fill="none" stroke="${pale}" stroke-opacity="0.7" stroke-width="${0.035 * u}" stroke-linejoin="round"/>`,
+  );
+  return parts.join("\n");
+}
+
+/** The whole board but its frame, round the origin. */
+const ludoField = (u: number) =>
+  `<rect x="${-7.5 * u}" y="${-7.5 * u}" width="${15 * u}" height="${15 * u}" fill="#dccba6"/>\n` +
+  LUDO_ORDER.map((c, i) => `<g transform="rotate(${90 * i})">\n${ludoQuarter(c, u)}\n</g>`).join("\n");
+
+/** The board, 64 cm across: squares of 4 cm in a 2 cm frame of wood. */
+export function ludoBoard(): string {
+  return svg(
+    640,
+    640,
+    `<rect width="640" height="640" fill="${WOOD}"/>\n` +
+      `<rect x="7" y="7" width="626" height="626" rx="5" fill="none" stroke="#c89b3c" stroke-width="2"/>\n` +
+      `<rect x="17" y="17" width="606" height="606" fill="#3d2615"/>\n` +
+      `<g transform="translate(320 320)">\n${ludoField(40)}\n</g>`,
+  );
+}
+
+/** A pawn from the side, standing at (x, y), `h` high, as the models are turned. */
+function ludoPawn(colour: LudoColour, x: number, y: number, h: number): string {
+  const [face, edge, pale] = LUDO[colour];
+  const s = h / 5.67;
+  return (
+    `<ellipse cx="${x + 0.7 * s}" cy="${y + 0.1 * s}" rx="${2.3 * s}" ry="${0.75 * s}" fill="#000" fill-opacity="0.3"/>` +
+    `<g transform="translate(${x} ${y}) scale(${s} ${-s})" stroke="${edge}" stroke-width="0.12">` +
+    `<path d="M-1.8,0.1 C-1.8,-0.5 1.8,-0.5 1.8,0.1 V0.55 C1.6,0.8 0.75,1.7 0.62,3.1 H-0.62 C-0.75,1.7 -1.6,0.8 -1.8,0.55 Z" fill="${face}"/>` +
+    `<rect x="-1.09" y="3.02" width="2.18" height="0.36" rx="0.18" fill="${face}"/>` +
+    `<circle cx="0" cy="4.5" r="1.14" fill="${face}"/></g>` +
+    `<g transform="translate(${x} ${y}) scale(${s} ${-s})" fill="${pale}"><ellipse cx="-0.4" cy="4.92" rx="0.34" ry="0.24" transform="rotate(35 -0.4 4.92)"/>` +
+    `<path d="M-1.2,0.75 C-0.9,1.2 -0.55,1.9 -0.42,2.8 L-0.25,2.8 C-0.35,1.9 -0.6,1.2 -0.85,0.75 Z" fill-opacity="0.7"/></g>`
+  );
+}
+
+/** The box art: the middle of the board, everyone nearly home, and a six. */
+export function ludoCover(): string {
+  const pip = (x: number, y: number) => `<circle cx="${x}" cy="${y}" r="2.5" fill="#1f1d1b"/>`;
+  return svg(
+    300,
+    160,
+    // Framed, so that it lies on the card's felt like a board rather than being cut off.
+    `<defs><clipPath id="c"><rect x="19" y="11" width="262" height="138" rx="3"/></clipPath></defs>` +
+      `<rect x="11" y="3" width="278" height="154" rx="7" fill="#5a3218"/><rect x="16" y="8" width="268" height="144" rx="4.5" fill="none" stroke="#c9a04a" stroke-width="1.2"/>\n` +
+      `<g clip-path="url(#c)"><g transform="translate(150 84) scale(1 0.8) rotate(-14)">${ludoField(24)}</g></g>\n` +
+      ludoPawn("yellow", 171, 58, 40) +
+      ludoPawn("green", 106, 80, 44) +
+      ludoPawn("blue", 205, 101, 46) +
+      ludoPawn("red", 152, 134, 52) +
+      `\n<g transform="translate(243 124) rotate(12)"><rect x="-12" y="-9" width="28" height="28" rx="5" fill="#000" fill-opacity="0.3"/>` +
+      `<rect x="-14" y="-14" width="28" height="28" rx="5" fill="#fbf7ec" stroke="#cbbf9f"/>` +
+      [-6.5, 6.5].flatMap((x) => [-7.5, 0, 7.5].map((y) => pip(x, y))).join("") +
+      `</g>`,
+  );
+}
+
+export const ludoArt = (): Record<string, string> => ({ "cover.svg": ludoCover(), "board.svg": ludoBoard() });
+
 function svg(width: number, height: number, body: string): string {
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">\n` +
@@ -1167,5 +1314,6 @@ export function art(): Record<string, Record<string, string>> {
     dominoes: dominoesArt(),
     arcana: arcanaArt(),
     fireworks: fireworksArt(),
+    ludo: ludoArt(),
   };
 }

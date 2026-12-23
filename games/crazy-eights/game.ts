@@ -38,6 +38,7 @@ const CARD_SIZE = [6.3, 8.8] as const;
 const manifest = defineManifest({
   id: "org.tabletop.crazy-eights",
   name: "Crazy Eights",
+  about: "A traditional game: match the suit or rank, and eights are wild.",
   version: "0.1.0",
   sdk: 0,
   seats: [

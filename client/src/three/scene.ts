@@ -10,8 +10,9 @@
 //
 // This file ties the pieces together: what a press means is `gestures`, where
 // a drop goes is `hints`, what's at hand to let fall is `dropper`, the camera's
-// place is `camera`, and the table, the markers, dice in the air and falling
-// discs are drawn by `tableArt`, `markers`, `flights` and `falls`.
+// place is `camera`, and the table, the markers, dice in the air, falling
+// discs and pieces on their way round a track are drawn by `tableArt`,
+// `markers`, `flights`, `falls` and `walks`.
 
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -22,6 +23,7 @@ import { countAt, dropOn, inColumn, isMove, sameLocation, sameZone, snapTurn, tu
 import { Layout, type Spot, appearanceOf, hiddenAppearance, yawOf } from "../lib/layout";
 import { renames } from "../lib/renames";
 import type { ClientObject, Location, Manifest, Pose, Rolling } from "../lib/protocol";
+import { wayBetween } from "../lib/walk";
 import { Assets } from "./assets";
 import { Dropper } from "./dropper";
 import { Falls } from "./falls";
@@ -29,6 +31,7 @@ import { Flights } from "./flights";
 import { clearMarkers, drawMarkers, lightMarker, markerAt } from "./markers";
 import { type TableArt, drawTable, light } from "./tableArt";
 import { build } from "./things";
+import { Walks } from "./walks";
 
 export interface Hooks {
   /** Where an object may go. */
@@ -110,6 +113,7 @@ export class TableScene {
   readonly #assets: Assets;
   readonly #flights = new Flights();
   readonly #falls = new Falls();
+  readonly #walks = new Walks();
   readonly #gestures = new Gestures();
   readonly #dropper: Dropper;
   #frame = 0;
@@ -126,6 +130,8 @@ export class TableScene {
 
   /** The object under the mouse. */
   #hover: string | null = null;
+  /** What's under the mouse, if a click would move it at once: its marker says where to. */
+  #preview: string | null = null;
   /** How what's carried is turned, in degrees clockwise. */
   #heldTurn = 0;
   /** A marked loose spot the pack turns, that what's held is over: it shows turned so. */
@@ -154,6 +160,10 @@ export class TableScene {
       for (const { cells, art } of this.#art.ownCells) cells.visible = !this.#assets.image(art);
       if (this.#last) this.setView(...this.#last);
     });
+    // Looks that nothing has yet, too, or they'd come in late when first needed.
+    for (const { appearance, states } of Object.values(manifest.prototypes)) {
+      for (const look of [appearance, ...Object.values(states ?? {})]) if ("model" in look && look.model) this.#assets.model(look.model);
+    }
     this.#layout = new Layout(manifest);
     this.#hooks = hooks;
     this.#dropper = new Dropper(hooks.hints);
@@ -278,6 +288,7 @@ export class TableScene {
       shown,
     );
     const gone = new Map(this.#items);
+    const moved: { item: Item; was: Location }[] = [];
     for (const object of shown) gone.delete(object.id);
     for (const object of shown) {
       const target = spots.get(object.id)!;
@@ -304,6 +315,8 @@ export class TableScene {
       item.target = target;
       if (sameLocation(was, object.location)) continue;
       this.#falls.stop(object.id);
+      this.#walks.stop(object.id);
+      moved.push({ item, was });
       const mouth = this.#fallsIn(was, object.location);
       if (mouth) {
         item.held = null;
@@ -311,17 +324,37 @@ export class TableScene {
         this.#falls.start(object.id, item.root, mouth, end);
       }
     }
+    this.#walk(moved);
     for (const [alias, item] of gone) {
       this.#falls.stop(alias);
+      this.#walks.stop(alias);
       this.#things.remove(item.root);
       this.#items.delete(alias);
     }
     if (this.#selected && !this.#items.has(this.#selected)) this.#clearSelection();
     if (!canAct) this.#clearSelection();
     // Any change may change where the chosen thing can go: a button's, too, that moves nothing.
-    if (this.#selected && !this.#gestures.pressed) this.#askHints(this.#selected);
+    const showing = this.#selected ?? this.#preview;
+    if (showing && !this.#gestures.pressed) this.#askHints(showing);
     if (news) this.#offer();
     this.#chooseReady();
+  }
+
+  /** Sends what moved on a grid with routes on its way, but for what a player carried there. */
+  #walk(moved: readonly { item: Item; was: Location }[]) {
+    /** When whoever is going to a place gets there, in ms. */
+    const arrivals: { at: Location; in: number }[] = [];
+    const ways = moved.flatMap(({ item, was }) => {
+      if (item.held) return [];
+      const { object, root, target } = item;
+      const way = wayBetween(this.#layout, was, object.location, Math.hypot(root.position.x - target.x, root.position.z - target.z));
+      if (way) arrivals.push({ at: object.location, in: way.duration });
+      return way ? [{ item, was, way }] : [];
+    });
+    for (const { item, was, way } of ways) {
+      const wait = Math.max(0, ...arrivals.filter((a) => sameLocation(a.at, was)).map((a) => a.in));
+      this.#walks.start(item.object.id, item.root, way, wait);
+    }
   }
 
   /** The mouth something falls in through, if going from `was` to `now` puts it into a grid things fall into. */
@@ -376,6 +409,7 @@ export class TableScene {
     for (const [alias, item] of this.#items) {
       const { root, target } = item;
       if (item.held) {
+        this.#walks.stop(alias);
         root.position.lerp(item.held, 1 - Math.exp(-dt * 30));
         // Flat while carried, turned as the carrier turns it (or as the marked
         // spot under it); on edge against a wall; a die that landed keeps the
@@ -389,7 +423,7 @@ export class TableScene {
         }
         continue;
       }
-      if (this.#flights.follow(alias, root) || this.#falls.follow(alias, root)) continue;
+      if (this.#flights.follow(alias, root) || this.#falls.follow(alias, root) || this.#walks.follow(alias, root, target)) continue;
       if (this.#rolling.has(alias)) {
         // In the air until the server lands it, with no path to follow.
         const phase = alias.length + alias.charCodeAt(alias.length - 1);
@@ -693,10 +727,31 @@ export class TableScene {
       const marked = this.#selected ? markerAt(this.#ray, this.#markers) : null;
       lightMarker(this.#markers, marked);
       this.#hover = this.#canAct && !marked ? this.#pick() : null;
+      this.#show(this.#hover);
       this.#renderer.domElement.style.cursor = marked ? "pointer" : this.#hover ? "grab" : "";
     }
     if (means === "drag") this.#carry(e);
   };
+
+  /** Shows where a click would send what's under the mouse, if one click is all it takes. */
+  #show(alias: string | null) {
+    if (this.#selected || alias === this.#preview) return;
+    const item = alias ? this.#items.get(alias) : undefined;
+    const quick = item && this.#isQuick(item) && this.#lookOf(item.object).shape !== "die";
+    if (this.#preview) {
+      this.#clearSelection();
+      this.#chooseReady();
+    }
+    if (!quick) return;
+    this.#preview = alias;
+    this.#askHints(alias!);
+  }
+
+  /** Whether one click is enough for something: with the rules on, if the pack says so. */
+  #isQuick(item: Item): boolean {
+    const { proto } = item.object;
+    return !!this.#last?.[6] && !!proto && !!this.#manifest.prototypes[proto]?.quick;
+  }
 
   /** Holds what's pressed on under the pointer: over the table, or up against a wall. */
   #carry(e: PointerEvent) {
@@ -734,10 +789,13 @@ export class TableScene {
     const item = this.#items.get(release.alias);
     switch (release.kind) {
       case "double":
+        // The first tap has done it.
+        if (item && this.#isQuick(item)) return;
         this.#clearSelection();
         if (item) this.#act(item);
         return;
       case "tap":
+        if (item && this.#isQuick(item)) return this.#quick(item);
         this.#choose(release.alias);
         // It can't go anywhere: back to what's ready to be put down, if anything is.
         void this.#hints?.then((hints) => {
@@ -757,6 +815,23 @@ export class TableScene {
         return this.#putDown(e, release.alias, item);
     }
   };
+
+  /** One click was enough: throws a die, or sends something to the one place it can go. */
+  async #quick(item: Item) {
+    if (this.#lookOf(item.object).shape === "die") {
+      this.#clearSelection();
+      return this.#act(item);
+    }
+    const alias = item.object.id;
+    const asked = this.#hints;
+    this.#choose(alias);
+    const hints = (await asked) ?? [];
+    // Something else happened meanwhile, or there's a choice to make.
+    if (this.#selected !== alias || hints.length > 1) return;
+    this.#clearSelection();
+    if (hints.length) await this.#send(alias, hints[0]!);
+    else this.#chooseReady();
+  }
 
   /** Puts what was carried down where the pointer let go: where it says, or back. */
   async #putDown(e: PointerEvent, alias: string, item: Item | undefined) {
@@ -869,6 +944,7 @@ export class TableScene {
   #clearSelection() {
     if (this.#selected) this.#hooks.chosen?.(null);
     this.#selected = null;
+    this.#preview = null;
     this.#hintsFor = null;
     this.#hints = null;
     this.#shown = [];
@@ -882,7 +958,8 @@ export class TableScene {
     this.#aim(e);
     const alias = this.#pick();
     const item = alias ? this.#items.get(alias) : undefined;
-    if (!item) return;
+    // For what one click is enough for, the first has done it.
+    if (!item || this.#isQuick(item)) return;
     this.#clearSelection();
     this.#act(item);
   };

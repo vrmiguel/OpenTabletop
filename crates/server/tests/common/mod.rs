@@ -27,7 +27,7 @@ pub fn packs_folder() -> PathBuf {
 /// Far longer than anything here takes, so a slow computer doesn't fail.
 pub const PATIENCE: Duration = Duration::from_secs(20);
 
-pub const PACKS: [(&str, &str); 12] = [
+pub const PACKS: [(&str, &str); 13] = [
     (
         "arcana",
         include_str!("../../../script/tests/packs/arcana.js"),
@@ -76,6 +76,7 @@ pub const PACKS: [(&str, &str); 12] = [
         "hexbugs",
         include_str!("../../../script/tests/packs/hexbugs.js"),
     ),
+    ("ludo", include_str!("../../../script/tests/packs/ludo.js")),
 ];
 
 pub fn settings() -> Settings {

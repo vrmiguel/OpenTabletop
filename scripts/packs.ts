@@ -15,6 +15,7 @@ import fourInARow from "../games/four-in-a-row/game.ts";
 import fourWalls from "../games/four-walls/game.ts";
 import goofspiel from "../games/goofspiel/game.ts";
 import hexbugs from "../games/hexbugs/game.ts";
+import ludo from "../games/ludo/game.ts";
 
 export const packs = {
   arcana,
@@ -29,6 +30,7 @@ export const packs = {
   "four-walls": fourWalls,
   goofspiel,
   hexbugs,
+  ludo,
 };
 
 export type PackName = keyof typeof packs;

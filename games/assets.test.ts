@@ -39,3 +39,21 @@ test("the packs' art is up to date (npm run art)", () => {
     }
   }
 });
+
+test("Ludo's pawns are zizi3d models in metres, standing on their base, two of them fitting a square (npm run pieces)", () => {
+  // As the game shows them: a square is 4 cm.
+  const shown = 0.68 * 100;
+  for (const color of ["red", "green", "yellow", "blue"]) {
+    for (const kind of ["pawn", "pawn-lit"]) {
+      const file = readFileSync(new URL(`ludo/assets/${color}-${kind}.glb`, import.meta.url));
+      assert.equal(file.readUInt32LE(0), 0x46546c67, `${color} ${kind}: a GLB`);
+      const json = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString());
+      const { header, bounds } = json.scenes[json.scene].extras;
+      assert.equal(header.units, "metre", `${color} ${kind}: units`);
+      assert.equal(bounds.min[1], 0, `${color} ${kind}: on its base`);
+      const wide = (bounds.max[0] - bounds.min[0]) * shown;
+      assert.ok(wide < (kind === "pawn" ? 2.6 : 3.6), `${color} ${kind}: ${wide} cm wide`);
+      assert.ok(bounds.max[1] * shown > 3 && bounds.max[1] * shown < 5, `${color} ${kind}: 3 to 5 cm tall`);
+    }
+  }
+});

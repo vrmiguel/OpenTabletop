@@ -70,6 +70,21 @@ function cellLocal(zone: GridZone, col: number, row: number): Vec2 {
   return [(col - (zone.cols - 1) / 2) * zone.cell, ((zone.rows - 1) / 2 - row) * zone.cell];
 }
 
+/**
+ * Where the `index`th of `count` things sharing a cell stands, from its middle:
+ * alone in the middle, else in a ring, each clear of the next if there's room.
+ * `width`: how wide each is.
+ */
+function beside(index: number, count: number, width: number, cell: number): Vec2 {
+  if (count < 2) return [0, 0];
+  const clear = width / (2 * Math.sin(Math.PI / count));
+  // Past the cell's edge they'd be on the next one: closer together, then.
+  const r = Math.min(clear, cell * 0.42);
+  // Two stand on a diagonal, four in the corners.
+  const a = (2 * Math.PI * index) / count + (count === 3 ? Math.PI / 2 : Math.PI / 4);
+  return [-r * Math.cos(a), -r * Math.sin(a)];
+}
+
 /** The hex cell whose hexagon holds this point of the zone's frame, if any. */
 function hexAt(zone: GridZone, lx: number, lz: number): { col: number; row: number } | null {
   const near = Math.round((zone.rows - 1) / 2 - lz / (zone.cell * HEX_ROW));
@@ -298,11 +313,15 @@ export class Layout {
     return zone?.kind === "grid" ? zone.cell * 3.6 : 0;
   }
 
-  /** A grid cell's `index`th object, when cells hold more than one. */
-  stackSpot(zoneId: string, col: number, row: number, index: number, a: Appearance): [number, number, number] {
+  /** A grid cell's `index`th object of `count`, when cells hold more than one. */
+  stackSpot(zoneId: string, col: number, row: number, index: number, a: Appearance, count = index + 1): [number, number, number] {
     const zone = this.zone(zoneId);
     const [cx, cz] = this.cellCentre(zoneId, col, row);
     if (zone?.kind !== "grid") return [cx, 0, cz];
+    if (zone.share) {
+      const [ox, oz] = turn(beside(index, count, footprint(a)[0], zone.cell), zone.rotation ?? 0);
+      return [cx + ox, this.floor(cx, cz) + originHeight(a), cz + oz];
+    }
     // A hex grid's tiles pile straight up.
     if (zone.shape === "hex") return [cx, this.floor(cx, cz) + (index + 0.5) * thickness(a), cz];
     // Lines of four, running from the cell away from the grid's middle, as on a
@@ -325,10 +344,13 @@ export class Layout {
     const spots = new Map<string, Spot>();
     const look = (o: ClientObject) => appearanceOf(this.manifest, o) ?? hiddenAppearance(this.manifest);
     const inCell = new Map<string, number>();
+    const cellCount = new Map<string, number>();
     const inHand = new Map<string, ClientObject[]>();
     const inArea = new Map<string, number>();
     const areaCount = new Map<string, number>();
+    const cellKey = (l: Extract<Location, { cell: unknown }>) => `${l.zone} ${l.cell.col} ${l.cell.row}`;
     for (const { location: l } of objects) {
+      if ("cell" in l) cellCount.set(cellKey(l), (cellCount.get(cellKey(l)) ?? 0) + 1);
       if ("zone" in l && this.zone(l.zone)?.kind === "area") {
         const n = "index" in l ? l.index + 1 : (areaCount.get(l.zone) ?? 0) + 1;
         areaCount.set(l.zone, Math.max(areaCount.get(l.zone) ?? 0, n));
@@ -358,7 +380,7 @@ export class Layout {
       if (zone.kind === "hand") {
         inHand.set(loc.zone, [...(inHand.get(loc.zone) ?? []), o]);
       } else if ("cell" in loc) {
-        const key = `${loc.zone} ${loc.cell.col} ${loc.cell.row}`;
+        const key = cellKey(loc);
         const n = inCell.get(key) ?? 0;
         inCell.set(key, n + 1);
         if (isUpright(zone)) {
@@ -367,7 +389,7 @@ export class Layout {
           const y = rowHeight(zone, loc.cell.row);
           spots.set(o.id, { x, y, z, yaw: yawOf(rotation), tilt: Math.PI / 2, faceUp: o.faceUp });
         } else if (zone.kind === "grid" && (zone.capacity ?? 1) > 1) {
-          const [x, y, z] = this.stackSpot(loc.zone, loc.cell.col, loc.cell.row, n, a);
+          const [x, y, z] = this.stackSpot(loc.zone, loc.cell.col, loc.cell.row, n, a, cellCount.get(key));
           spots.set(o.id, lying(x, y, z, rotation));
         } else {
           const [x, z] = this.cellCentre(loc.zone, loc.cell.col, loc.cell.row);
@@ -524,7 +546,7 @@ export class Layout {
         const col = Math.floor(lx / zone.cell + zone.cols / 2);
         let row = Math.floor(zone.rows / 2 - lz / zone.cell);
         // A stacking grid's outer cells run on along their points.
-        if ((zone.capacity ?? 1) > 1) {
+        if ((zone.capacity ?? 1) > 1 && !zone.share) {
           const beyond = this.pointLength(id) - zone.cell;
           const edge = (zone.rows / 2) * zone.cell;
           if (row < 0 && lz <= edge + beyond) row = 0;

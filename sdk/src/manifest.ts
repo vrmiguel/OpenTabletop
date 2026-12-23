@@ -131,6 +131,11 @@ export interface Prototype {
    * it's chosen for them: the places are marked at once, and one click puts it there.
    */
   readonly ready?: boolean;
+  /**
+   * One click is enough: something with only one place to go goes there, without
+   * its player having to click the marked place too, and a die is thrown.
+   */
+  readonly quick?: boolean;
   /** Objects are dealt with physics by default; false keeps it kinematic. */
   readonly physics?: boolean;
 }
@@ -171,6 +176,18 @@ export interface GridZone extends ZoneBase {
    * as in backgammon; straight up on a hex one). Default 1. Enforced by the engine.
    */
   readonly capacity?: number;
+  /**
+   * Things on the same cell stand side by side in it, as pieces of a race game
+   * share a square, instead of in a line or a stack.
+   */
+  readonly share?: boolean;
+  /**
+   * Ways that things go along the grid, each a list of cells. Something moved from
+   * one cell of a way to a later one is seen to go there cell by cell, unless a
+   * player carried it; anything else that comes to the grid, or leaves it, does
+   * so in one leap. For show only: the rules say what may move where.
+   */
+  readonly routes?: readonly (readonly Cell[])[];
   /**
    * The cells stand in a wall instead of lying on the table: a vertical plane
    * through `at`, facing the zone's rotation (the +Z edge at 0). Row 0 is at
@@ -243,6 +260,8 @@ export interface HandZone {
 export interface AreaZone extends ZoneBase {
   readonly kind: "area";
   readonly size: Vec2;
+  /** Not outlined or named on the table: the art of the board under it shows where it is. */
+  readonly unmarked?: boolean;
   readonly visibility?: Visibility;
 }
 

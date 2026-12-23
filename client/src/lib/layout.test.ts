@@ -309,3 +309,35 @@ test("a wall stands on the board between two squares, turned as its grid is", ()
   near(spots.get("piece")!.y, 1);
   near(spots.get("spare")!.y, 0);
 });
+
+test("things sharing a cell stand side by side in it, clear of each other, and alone in the middle", () => {
+  const pawn = { shape: "model", model: "pawn", scale: 0.5 } as const;
+  const shared = new Layout({
+    seats: [],
+    assets: {},
+    prototypes: { pawn: { appearance: pawn } },
+    zones: { track: { kind: "grid", at: [0, 0], cols: 3, rows: 3, cell: 4, capacity: 16, share: true } },
+  } as unknown as Manifest);
+  const [cx, cz] = shared.cellCentre("track", 0, 0);
+  for (let count = 1; count <= 8; count++) {
+    const objects = Array.from({ length: count }, (_, i) => ({
+      id: `p${i}`,
+      proto: "pawn",
+      owner: null,
+      state: null,
+      value: null,
+      faceUp: true,
+      location: { zone: "track", cell: { col: 0, row: 0 } },
+    })) as unknown as ClientObject[];
+    const spots = [...shared.place(objects, null).values()];
+    if (count === 1) assert.deepEqual([spots[0]!.x, spots[0]!.z], [cx, cz]);
+    for (const [i, a] of spots.entries()) {
+      assert.equal(a.y, spots[0]!.y, "none on top of another");
+      assert.ok(Math.hypot(a.x - cx, a.z - cz) < 2, "each is on the cell");
+      // A pawn of this size is 2 cm wide.
+      for (const b of spots.slice(0, i)) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > (count <= 5 ? 1.95 : 1), `${count}: apart`);
+    }
+  }
+  // A drop just outside the grid isn't on it, as it would be on a backgammon point.
+  assert.ok("free" in shared.locate(cx, cz + 4, null, 0));
+});

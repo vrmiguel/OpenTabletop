@@ -124,6 +124,10 @@ pub struct Prototype {
     /// Chosen for its owner as soon as it can go somewhere; only the client cares.
     #[serde(default)]
     pub ready: bool,
+    /// One click moves it, if it can go to one place only, or throws it; only the
+    /// client cares.
+    #[serde(default)]
+    pub quick: bool,
     #[serde(default)]
     pub physics: Option<bool>,
 }
@@ -192,6 +196,13 @@ pub struct GridZone {
     pub cell: f64,
     #[serde(default)]
     pub capacity: Option<u32>,
+    /// Things on one cell stand side by side in it. Only the client cares.
+    #[serde(default)]
+    pub share: bool,
+    /// Ways along the grid that things are seen to go, cell by cell. Only the
+    /// client cares: the rules say what may move where.
+    #[serde(default)]
+    pub routes: Vec<Vec<Cell>>,
     #[serde(default)]
     pub mask: Option<Vec<String>>,
     /// The cells stand in a wall facing the zone's rotation, instead of lying
@@ -263,6 +274,9 @@ pub struct AreaZone {
     #[serde(default)]
     pub rotation: Option<f64>,
     pub size: [f64; 2],
+    /// Not outlined or named on the table; only the client cares.
+    #[serde(default)]
+    pub unmarked: bool,
     #[serde(default)]
     pub visibility: Visibility,
 }
@@ -412,6 +426,12 @@ impl Manifest {
                             ));
                         }
                     }
+                    if let Some(c) = g.routes.iter().flatten().find(|c| !g.usable(**c)) {
+                        return fail(format!(
+                            "grid {id:?}: a route goes over column {}, row {}, which isn't a usable cell",
+                            c.col, c.row
+                        ));
+                    }
                 }
                 Zone::Hand(h) if !self.seats.iter().any(|s| s.id == h.owner) => {
                     return fail(format!(
@@ -463,6 +483,8 @@ mod tests {
             upright: false,
             elevation: None,
             drop: None,
+            share: false,
+            routes: Vec::new(),
         }
     }
 

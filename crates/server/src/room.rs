@@ -216,6 +216,8 @@ pub(crate) struct RoomTask {
     /// When a computer player who is to move does. `None`: none is, or none had
     /// anything to do and they wait for something to change.
     computers_move: Option<Instant>,
+    /// The computer player that moved last: the others go before it does again.
+    last_computer: MemberId,
     /// When the last connection was lost, or the room was made.
     empty_since: Option<Instant>,
     /// Who is in the room changed, so everyone is told.
@@ -245,6 +247,7 @@ impl RoomTask {
             played: 0,
             dice: fastrand::Rng::with_seed(random_seed()),
             computers_move: None,
+            last_computer: 0,
             empty_since: Some(Instant::now()),
             members_changed: false,
             game_changed: false,
@@ -326,28 +329,32 @@ impl RoomTask {
         if self.computers_move.is_some_and(|at| at <= now) {
             self.computers_move = None;
             // The first with something to do does it; the others see it first.
-            for seat in self.computers_up() {
+            for (member, seat) in self.computers_up() {
                 if self.play_computer(&seat) {
+                    self.last_computer = member;
                     break;
                 }
             }
         }
     }
 
-    /// The computer players who are to move: none while dice are in the air. They
-    /// play on when nobody is connected, as the game's own clocks run on too.
-    fn computers_up(&self) -> Vec<String> {
+    /// The computer players who are to move, by who goes first: those after the one
+    /// that moved last, so that one with always something to do leaves the others
+    /// their turn. None while dice are in the air. They play on when nobody is
+    /// connected, as the game's own clocks run on too.
+    fn computers_up(&self) -> Vec<(MemberId, String)> {
         let playing = self.game.as_ref().filter(|g| {
             self.stage == Stage::Playing && g.in_air.is_empty() && g.room.result().is_none()
         });
         let Some(game) = playing else {
             return Vec::new();
         };
-        self.members
-            .values()
-            .filter(|m| m.computer())
-            .filter_map(|m| m.seat.clone())
-            .filter(|s| game.room.active().contains(s))
+        let after = self.members.range(self.last_computer + 1..);
+        after
+            .chain(self.members.range(..=self.last_computer))
+            .filter(|(_, m)| m.computer())
+            .filter_map(|(&id, m)| Some((id, m.seat.clone()?)))
+            .filter(|(_, seat)| game.room.active().contains(seat))
             .collect()
     }
 

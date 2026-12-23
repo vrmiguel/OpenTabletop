@@ -1221,3 +1221,76 @@ async fn computers_and_seats_nobody_holds_swap_too_when_time_ends_a_game() {
     let seat = ana.game.as_ref().unwrap().seat.clone();
     assert_eq!(seat.as_deref(), Some("a"));
 }
+
+#[tokio::test]
+async fn computers_that_can_all_move_take_it_in_turns() {
+    // Both always have something to do, and nobody's move ends their turn.
+    let rules = r#"{
+      setup(ctx) { ctx.setActive(["a", "b"]); return {}; },
+      handle: (intent, ctx) => ctx.log(intent.seat + " goes"),
+      ui: () => [{ id: "p", place: "bottom", body: [{ kind: "button", id: "go", label: "Go" }] }],
+      bot: () => ({ kind: "button", button: "go" }),
+    }"#;
+    let (_server, mut ana) = with_computers(rules, 20, &["a", "b"]).await;
+    assert_eq!(ana.start().await, Ok(()));
+    while ana.log.len() < 6 {
+        let before = ana.log.len();
+        ana.next().await.unwrap();
+        // Everyone sees each move before the next.
+        assert!(ana.log.len() <= before + 1, "{:?}", ana.log);
+    }
+    let [a, b] = ["a goes", "b goes"];
+    assert_eq!(ana.log, [a, b, a, b, a, b]);
+}
+
+#[tokio::test]
+async fn a_move_that_comes_as_time_ends_the_game_isnt_played_in_the_next() {
+    // The first press of a game sets a clock and keeps the server busy until it has
+    // run out. By then a second press is waiting too, and the server takes either
+    // first. Everyone changes seats for the next game, so there it would be
+    // somebody else's.
+    let rules = r#"{
+      setup(ctx) { ctx.setActive(["a", "b"]); return { pressed: false }; },
+      handle(intent, ctx) {
+        if (intent.kind === "timeout") {
+          const next = ctx.match.game < 25 ? { carry: null, rotateSeats: true } : undefined;
+          return ctx.end({ winners: [], reason: "Time.", next });
+        }
+        if (ctx.players[intent.seat] !== "Ana") ctx.log("Ana plays for " + ctx.players[intent.seat]);
+        if (ctx.state.pressed) return;
+        ctx.state.pressed = true;
+        ctx.timer("end", 1);
+        for (let i = 0; i < 100000; i++);
+      },
+      ui: () => [{ id: "p", place: "bottom", body: [{ kind: "button", id: "go", label: "Go" }] }],
+      bot: () => null,
+    }"#;
+    let settings = Settings {
+        messages_per_second: 10_000,
+        message_burst: 10_000,
+        ..settings()
+    };
+    let server = TestServer::with(settings, &[("small", small_pack(rules))]).await;
+    let mut ana = server.room("org.tabletop.small", &["Ana"]).await.remove(0);
+    assert_eq!(ana.set_computer("b", true).await, Ok(()));
+    assert_eq!(ana.sit(Some("a")).await, Ok(()));
+    assert_eq!(ana.start().await, Ok(()));
+    ana.until(|c| c.game.is_some()).await;
+    let mut late = 0;
+    while ana.stage != Some(Stage::Finished) {
+        let game = ana.game_number();
+        ana.send(&ClientMessage::Act {
+            id: 1_000_000 + game,
+            game,
+            action: ClientAction::Button {
+                button: "go".into(),
+            },
+        })
+        .await;
+        late += u32::from(ana.press("go").await == Err(Refusal::StaleGame));
+        ana.until(|c| c.game_number() > game || c.stage == Some(Stage::Finished))
+            .await;
+    }
+    assert_eq!(ana.log, [""; 0]);
+    assert!(late > 0, "a press comes too late");
+}

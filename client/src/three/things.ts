@@ -15,6 +15,11 @@ export interface Art {
   model(name: string): THREE.Object3D | null;
 }
 
+/**
+ * How rough each kind of thing is says how clearly the room shows in it: pieces
+ * and dice are a bit polished, cards aren't. What has a picture or signs to read
+ * is rougher than it might be, or from a low angle a window's reflection hides them.
+ */
 const material = (color: THREE.ColorRepresentation, roughness = 0.6) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.05 });
 
@@ -32,7 +37,7 @@ function card(a: Extract<Appearance, { shape: "card" }>, proto: string | null, a
     new THREE.PlaneGeometry(w, d),
     new THREE.MeshStandardMaterial({
       map: proto ? (art.card(a.sheet, a.index) ?? cardFace(proto, aspect)) : back,
-      roughness: a.thickness ? 0.45 : 0.8,
+      roughness: a.thickness ? 0.65 : 0.9,
       transparent: true,
       alphaTest: 0.5,
     }),
@@ -41,14 +46,14 @@ function card(a: Extract<Appearance, { shape: "card" }>, proto: string | null, a
   face.position.y = thick / 2 + 0.001;
   const under = new THREE.Mesh(
     new THREE.PlaneGeometry(w, d),
-    new THREE.MeshStandardMaterial({ map: back, roughness: 0.8, transparent: true, alphaTest: 0.5 }),
+    new THREE.MeshStandardMaterial({ map: back, roughness: a.thickness ? 0.65 : 0.9, transparent: true, alphaTest: 0.5 }),
   );
   under.rotation.x = Math.PI / 2;
   under.position.y = -thick / 2 - 0.001;
   // Thinner than the faces are apart, so that from afar they don't fight its top
   // and bottom: closer than about 0.01, the depth buffer can't tell them apart.
   const edge = a.thickness
-    ? new THREE.Mesh(new THREE.BoxGeometry(w * 0.99, thick - 0.04, d * 0.995), material("#f3f1ea", 0.45))
+    ? new THREE.Mesh(new THREE.BoxGeometry(w * 0.99, thick - 0.04, d * 0.995), material("#f3f1ea", 0.65))
     : new THREE.Mesh(new THREE.BoxGeometry(w * 0.96, 0.03, d * 0.97), material("#f3f1ea", 0.9));
   group.add(face, under, edge);
   return group;
@@ -59,9 +64,9 @@ function token(a: Extract<Appearance, { shape: "token" }>, state: string | null,
   const color = a.color ?? "#999";
   const group = new THREE.Group();
   const top = a.image ? art.image(a.image) : null;
-  const side = material(color, 0.45);
+  const side = material(color, 0.38);
   // Its image on top, if it has one; then it needs no ring.
-  const faces = top ? [side, new THREE.MeshStandardMaterial({ map: top, roughness: 0.5 }), side] : side;
+  const faces = top ? [side, new THREE.MeshStandardMaterial({ map: top, roughness: 0.65 }), side] : side;
   const geometry = new THREE.CylinderGeometry(r, r, a.height, a.sides ?? 40);
   if (top) upright(geometry, r);
   const body = new THREE.Mesh(geometry, faces);
@@ -71,7 +76,7 @@ function token(a: Extract<Appearance, { shape: "token" }>, state: string | null,
   // Rings on top, like a draughtsman's; a crowned piece gets a gold one.
   const ring = new THREE.Mesh(
     new THREE.TorusGeometry(r * 0.62, r * 0.06, 8, 40),
-    material(state === "king" ? "#d8b13a" : isDark(color) ? "#444" : "#ccc", 0.4),
+    material(state === "king" ? "#d8b13a" : isDark(color) ? "#444" : "#ccc", 0.28),
   );
   ring.rotation.x = Math.PI / 2;
   ring.position.y = a.height / 2;
@@ -133,7 +138,7 @@ function die(a: Extract<Appearance, { shape: "die" }>, value: number | null): TH
   if (a.sides === 6) {
     // BoxGeometry's faces: +x, -x, +y, -y, +z, -z.
     const faces = [2, 5, 1, 6, 3, 4].map(
-      (n) => new THREE.MeshStandardMaterial({ map: dieFace(n, color), roughness: 0.35 }),
+      (n) => new THREE.MeshStandardMaterial({ map: dieFace(n, color), roughness: 0.3 }),
     );
     const cube = new THREE.Mesh(new THREE.BoxGeometry(a.size, a.size, a.size), faces);
     cube.rotation.copy(UP[value ?? 1]!);
@@ -149,7 +154,7 @@ function die(a: Extract<Appearance, { shape: "die" }>, value: number | null): TH
         : a.sides === 12
           ? new THREE.DodecahedronGeometry(r)
           : new THREE.IcosahedronGeometry(r);
-  group.add(new THREE.Mesh(geometry, material(color, 0.35)));
+  group.add(new THREE.Mesh(geometry, material(color, 0.3)));
   if (value !== null) {
     const top = new THREE.Mesh(
       new THREE.PlaneGeometry(r, r),
@@ -169,9 +174,9 @@ function board(a: Extract<Appearance, { shape: "board" }>, art: Art): THREE.Obje
     // Where the image is transparent there's a hole, and what's in it shows.
     const image = art.image(a.image);
     const face = image
-      ? new THREE.MeshStandardMaterial({ map: image, roughness: 0.5, alphaTest: 0.5, side: THREE.DoubleSide })
+      ? new THREE.MeshStandardMaterial({ map: image, roughness: 0.4, alphaTest: 0.5, side: THREE.DoubleSide })
       : material("#a8794c", 0.7);
-    const edge = material(a.color ?? "#6b4426");
+    const edge = material(a.color ?? "#6b4426", 0.7);
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, d, a.thickness), [edge, edge, edge, edge, face, face]);
     mesh.position.y = d / 2;
     const group = new THREE.Group();
@@ -180,11 +185,11 @@ function board(a: Extract<Appearance, { shape: "board" }>, art: Art): THREE.Obje
   }
   // Its image is its top, the top of the image toward -Z.
   const image = art.image(a.image);
-  const edge = material(a.color ?? "#6b4426");
+  const edge = material(a.color ?? "#6b4426", 0.7);
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, a.thickness, d), [
     edge,
     edge,
-    image ? new THREE.MeshStandardMaterial({ map: image, roughness: 0.6 }) : material("#a8794c", 0.7),
+    image ? new THREE.MeshStandardMaterial({ map: image, roughness: 0.75 }) : material("#a8794c", 0.7),
     edge,
     edge,
     edge,
@@ -210,7 +215,7 @@ function model(name: string, scale: number): THREE.Object3D {
   const lower = name.toLowerCase();
   const kind = Object.keys(PROFILES).find((k) => lower.includes(k));
   const color = lower.includes("black") ? "#2a2724" : lower.includes("white") ? "#ece4d2" : "#b89a6a";
-  const paint = material(color, 0.35);
+  const paint = material(color, 0.3);
   const group = new THREE.Group();
   if (!kind) {
     group.add(new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.6, 3, 24), paint));

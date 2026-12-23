@@ -29,6 +29,7 @@ import { Dropper } from "./dropper";
 import { Falls } from "./falls";
 import { Flights } from "./flights";
 import { clearMarkers, drawMarkers, lightMarker, markerAt } from "./markers";
+import { surround } from "./surroundings";
 import { type TableArt, drawTable, light } from "./tableArt";
 import { build } from "./things";
 import { Walks } from "./walks";
@@ -107,6 +108,7 @@ export class TableScene {
   readonly #things = new THREE.Group();
   readonly #markers = new THREE.Group();
   readonly #art: TableArt;
+  readonly #unsurround: () => void;
   readonly #ray = new THREE.Raycaster();
   readonly #clock = new THREE.Clock();
   readonly #resize: ResizeObserver;
@@ -185,6 +187,7 @@ export class TableScene {
 
     this.#scene.background = new THREE.Color("#0d2619");
     this.#scene.add(this.#things, this.#markers);
+    this.#unsurround = surround(this.#renderer, this.#scene);
     light(this.#scene, this.#layout);
     this.#art = drawTable(this.#scene, this.#layout);
     this.#look(null);
@@ -216,6 +219,8 @@ export class TableScene {
     this.#resize.disconnect();
     window.removeEventListener("keydown", this.#key);
     this.#controls.dispose();
+    this.#unsurround();
+    this.#art.dispose();
     this.#renderer.dispose();
     this.#renderer.domElement.remove();
   }

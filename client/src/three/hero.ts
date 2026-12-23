@@ -5,7 +5,8 @@
 import * as THREE from "three";
 import type { Appearance, PackInfo } from "../lib/protocol";
 import { Assets } from "./assets";
-import { felt } from "./paint";
+import { felt } from "./cloth";
+import { surround } from "./surroundings";
 import { build, type Art } from "./things";
 
 const NO_ART: Art = { image: () => null, card: () => null, back: () => null, model: () => null };
@@ -152,6 +153,7 @@ export class HeroTable {
   readonly #art = new Map<string, Assets>();
   readonly #resize: ResizeObserver;
   readonly #container: HTMLElement;
+  readonly #unsurround: () => void;
   #frame = 0;
   #last = performance.now();
   #angle = -0.35;
@@ -177,6 +179,7 @@ export class HeroTable {
       this.#art.set(pack.id, new Assets({ assets: pack.assets }, pack.assetUrls, () => (this.#dirty = true)));
     }
 
+    this.#unsurround = surround(this.#renderer, this.#scene);
     this.#light();
     this.#table();
     this.#turntable.add(this.#contents);
@@ -200,6 +203,7 @@ export class HeroTable {
         for (const m of [o.material].flat()) m.dispose();
       }
     });
+    this.#unsurround();
     this.#renderer.dispose();
     this.#renderer.domElement.remove();
   }
@@ -221,7 +225,6 @@ export class HeroTable {
   }
 
   #light() {
-    this.#scene.add(new THREE.HemisphereLight("#fff6e6", "#1d3a2c", 1.15));
     const sun = new THREE.DirectionalLight("#fff1dc", 2.4);
     sun.position.set(-40, 110, 50);
     sun.castShadow = true;
@@ -238,13 +241,7 @@ export class HeroTable {
   }
 
   #table() {
-    const cloth = felt().clone();
-    cloth.needsUpdate = true;
-    cloth.repeat.set(4, 4);
-    const top = new THREE.Mesh(
-      new THREE.CylinderGeometry(RADIUS, RADIUS, 1, 96),
-      new THREE.MeshStandardMaterial({ map: cloth, roughness: 0.95, color: "#c4f2d6" }),
-    );
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(RADIUS, RADIUS, 1, 96), felt(RADIUS * 2, "#c4f2d0"));
     top.position.y = -0.5;
     top.receiveShadow = true;
     const wood = new THREE.MeshStandardMaterial({ color: "#6b4426", roughness: 0.45, metalness: 0.05 });

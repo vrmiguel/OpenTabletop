@@ -1,22 +1,23 @@
-// The room the table stands in, drawn once: its light, the cloth, and the
-// pack's zones on it (cells, points, piles, areas), with each seat's name at
-// its edge. Nothing here moves, except the zone names, which the scene turns
-// to face whoever is looking.
+// The table itself, drawn once: its light, the cloth, and the pack's zones on it
+// (cells, points, piles, areas), with each seat's name at its edge. Nothing here
+// moves, except the zone names, which the scene turns to face whoever is looking.
 
 import * as THREE from "three";
 import { type Layout, turn, yawOf } from "../lib/layout";
-import { felt, label } from "./paint";
+import { felt } from "./cloth";
+import { label } from "./paint";
 
 export interface TableArt {
   /** Zone names, to turn to face whoever is looking. */
   labels: THREE.Object3D[];
   /** Grids' own squares and points, with the image of the board they lie on: hidden once that shows. */
   ownCells: { cells: THREE.Object3D; art: string }[];
+  /** Frees the cloth, whose textures are large. */
+  dispose(): void;
 }
 
-/** A soft sky, and a sun that casts shadows across the whole table. */
+/** A sun that casts shadows across the whole table. The rest of the light comes from the room (`surroundings`). */
 export function light(scene: THREE.Scene, layout: Layout) {
-  scene.add(new THREE.HemisphereLight("#fff8ee", "#2a2f36", 1.1));
   const sun = new THREE.DirectionalLight("#fff4e0", 2.2);
   const r = layout.handDistance + 15;
   sun.position.set(r * 0.4, r * 1.6, r * 0.7);
@@ -30,12 +31,10 @@ export function light(scene: THREE.Scene, layout: Layout) {
 /** The cloth, and every zone drawn on it. */
 export function drawTable(scene: THREE.Scene, layout: Layout): TableArt {
   const manifest = layout.manifest;
-  const art: TableArt = { labels: [], ownCells: [] };
   const size = (layout.handDistance + layout.card[1] + 6) * 2;
-  const cloth = felt().clone();
-  cloth.needsUpdate = true;
-  cloth.repeat.set(size / 40, size / 40);
-  const table = new THREE.Mesh(new THREE.BoxGeometry(size, 2, size), new THREE.MeshStandardMaterial({ map: cloth, roughness: 0.95 }));
+  const cloth = felt(size);
+  const art: TableArt = { labels: [], ownCells: [], dispose: () => cloth.dispose() };
+  const table = new THREE.Mesh(new THREE.BoxGeometry(size, 2, size), cloth);
   table.position.y = -1;
   table.receiveShadow = true;
   scene.add(table);

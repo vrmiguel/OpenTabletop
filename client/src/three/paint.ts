@@ -191,22 +191,3 @@ export function label(text: string, color = "rgba(255,255,255,0.55)"): { texture
   });
   return { texture, aspect: width / 64 };
 }
-
-/** A felt cloth for the table. */
-export function felt(): THREE.Texture {
-  const texture = painted("felt", 256, 256, (g) => {
-    g.fillStyle = "#2d5a45";
-    g.fillRect(0, 0, 256, 256);
-    const dots = g.createImageData(256, 256);
-    for (let i = 0; i < dots.data.length; i += 4) {
-      const n = Math.random() * 18;
-      dots.data[i] = 45 + n;
-      dots.data[i + 1] = 90 + n;
-      dots.data[i + 2] = 69 + n;
-      dots.data[i + 3] = 255;
-    }
-    g.putImageData(dots, 0, 0);
-  });
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  return texture;
-}

@@ -76,7 +76,7 @@
     margin-bottom: 0.3rem;
   }
   /* The art is made for a larger tile. */
-  .game :global(.cover > *) {
+  .game :global(.cover > :not(.picture)) {
     scale: 0.62;
   }
   .name {

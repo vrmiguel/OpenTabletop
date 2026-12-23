@@ -258,6 +258,20 @@ export class TableScene {
     if (this.#viewer !== undefined) this.#look(this.#viewer);
   }
 
+  /** For a picture of the table: the camera here, looking there, and nothing marked on the cloth. */
+  pose(position: [number, number, number], target: [number, number, number]) {
+    for (const mark of this.#art.marks) mark.visible = false;
+    this.#controls.minDistance = 1;
+    this.#camera.position.set(...position);
+    this.#controls.target.set(...target);
+    this.#controls.update();
+  }
+
+  /** Whether some of the pack's art is still on its way. */
+  get loading(): boolean {
+    return this.#assets.loading;
+  }
+
   // ---------------------------------------------------------------- objects
 
   /**

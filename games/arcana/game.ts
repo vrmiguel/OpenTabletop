@@ -93,7 +93,7 @@ const manifest = defineManifest({
   assets: {
     faces: { kind: "cardSheet", path: "cards.svg", cols: 9, rows: 6, count: 54, back: "back" },
     back: { kind: "image", path: "back.svg" },
-    cover: { kind: "image", path: "cover.svg" },
+    cover: { kind: "image", path: "cover.webp" },
   },
   prototypes: {
     ...(Object.fromEntries(

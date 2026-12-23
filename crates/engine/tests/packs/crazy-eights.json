@@ -32,6 +32,10 @@
   ],
   "minPlayers": 2,
   "assets": {
+    "cover": {
+      "kind": "image",
+      "path": "cover.webp"
+    },
     "faces": {
       "kind": "cardSheet",
       "path": "cards.svg",

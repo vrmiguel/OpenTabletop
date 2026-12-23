@@ -134,6 +134,7 @@
     hints: (p) => rules.hints(p.seat, p.object, view(p)),
     status: (p) => rules.status(p.seat, view(p)),
     ui: (p) => rules.ui(p.seat, view(p)),
+    bot: (p) => rules.bot(p.seat, { ...view(p), random }),
   };
 
   const describe = (e) => {
@@ -161,7 +162,7 @@
     const has = (h) => rules !== null && typeof rules[h] === "function";
     return JSON.stringify({
       manifest: game.manifest,
-      hooks: { rules: rules !== null, handle: has("handle"), hints: has("hints"), status: has("status"), ui: has("ui") },
+      hooks: { rules: rules !== null, handle: has("handle"), hints: has("hints"), status: has("status"), ui: has("ui"), bot: has("bot") },
     });
   });
 

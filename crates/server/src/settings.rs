@@ -17,6 +17,9 @@ pub struct Settings {
     /// How long dice take to land, against real time: 1 is as the physics has
     /// it, 0.1 ten times as fast (for tests).
     pub dice_time: f64,
+    /// How long a computer player waits before it moves, so that everyone sees
+    /// what happened before.
+    pub computers_wait: Duration,
     /// What each pack may use.
     pub script: Limits,
     /// A WebSocket that sends no hello in this time is closed.
@@ -83,6 +86,7 @@ impl Default for Settings {
             room_threads: std::thread::available_parallelism().map_or(2, usize::from),
             close_empty_rooms_after: Duration::from_secs(15 * 60),
             dice_time: 1.0,
+            computers_wait: Duration::from_secs(1),
             script: Limits::default(),
             hello_within: Duration::from_secs(10),
             heartbeat: Duration::from_secs(20),

@@ -51,6 +51,7 @@ var pack = (() => {
       { id: "red", name: "Red", color: "#c22", side: 180 }
     ],
     assets: {
+      cover: { kind: "image", path: "cover.webp" },
       board: { kind: "image", path: "board.svg" }
     },
     prototypes: {

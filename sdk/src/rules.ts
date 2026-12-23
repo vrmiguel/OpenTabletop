@@ -127,7 +127,7 @@ export interface GameResult<N extends Names = Names> {
    * The match goes on: the engine records this game, then starts another (a fresh
    * table and a new `setup`), passing `carry` on as `ctx.match.carry`.
    * `rotateSeats` moves every player one seat along first (a chess series
-   * alternating colours).
+   * alternating colours), with the private log lines they've seen.
    */
   readonly next?: { readonly carry: Json; readonly rotateSeats?: boolean };
 }
@@ -228,6 +228,22 @@ export interface ViewCtx<S, N extends Names = Names> extends CtxBase<N> {
   readonly state: DeepReadonly<S>;
 }
 
+/**
+ * For `bot`: what the seat it plays for can see, and nothing more. (`state` comes
+ * whole, as in every view hook: a pack that keeps a secret there must not look.)
+ */
+export interface BotCtx<S, N extends Names = Names> extends ViewCtx<S, N> {
+  /** The computer players' own numbers: drawing them changes nothing in the game. */
+  readonly random: Random;
+}
+
+/** What a computer player does: what a player would send, for its own seat. */
+export type BotMove<N extends Names = Names> =
+  | { readonly kind: "move"; readonly object: ObjectId; readonly to: Location<N["zone"]> }
+  | { readonly kind: "flip"; readonly object: ObjectId }
+  | { readonly kind: "roll"; readonly dice: readonly ObjectId[] }
+  | { readonly kind: "button"; readonly button: string };
+
 /** Places worth highlighting while a player holds an object. */
 export type Hint<N extends Names = Names> = Location<N["zone"]>;
 
@@ -244,4 +260,16 @@ export interface Rules<S extends JsonObject, N extends Names = Names> {
   status?(seat: N["seat"] | null, ctx: ViewCtx<S, N>): string;
   /** The panels `seat` sees. `null` is a spectator. */
   ui?(seat: N["seat"] | null, ctx: ViewCtx<S, N>): Panel[];
+  /**
+   * What a computer player in `seat` does next, or null to wait. With this hook, a
+   * host can fill empty seats with computers. It's asked a moment after the seat
+   * becomes active (see `setActive`), and again after each of its moves for as long
+   * as it stays active; after null, once anything has changed. Never while dice are
+   * in the air. Its move goes through `handle` like anyone's.
+   *
+   * Be quick: other games wait while it thinks, and it's stopped after 150 ms. If
+   * it's stopped, throws or makes a move that's refused, a move picked at random
+   * from `hints` is played instead, if there is one.
+   */
+  bot?(seat: N["seat"], ctx: BotCtx<S, N>): BotMove<N> | null;
 }

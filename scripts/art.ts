@@ -283,36 +283,8 @@ function bugTile(kind: BugKind, color: "white" | "black"): string {
   );
 }
 
-/** The box art: a little hive, seen from above. */
-export function hexbugsCover(): string {
-  const r = 30;
-  const w = r * Math.sqrt(3);
-  const tiles: [q: number, row: number, kind: BugKind, color: "white" | "black"][] = [
-    [0, 0, "queen", "white"],
-    [1, 0, "spider", "black"],
-    [-1, 0, "ant", "white"],
-    [0.5, -1, "grasshopper", "black"],
-    [-0.5, -1, "beetle", "white"],
-    [0.5, 1, "ant", "black"],
-    [1.5, 1, "queen", "black"],
-  ];
-  const parts = tiles.map(([q, row, kind, color]) => {
-    const x = 150 + (q - 0.25) * w;
-    const y = 78 + row * r * 1.5;
-    const [face, ink] = color === "white" ? [IVORY, EBONY] : [EBONY, IVORY];
-    const s = (r * 0.95) / 100;
-    return (
-      `<polygon points="${hexPoints(x + 2, y + 6, r * 0.95)}" fill="#000" fill-opacity="0.35"/>` +
-      `<polygon points="${hexPoints(x, y + 3, r * 0.95)}" fill="${color === "white" ? "#b9ad93" : "#151412"}"/>` +
-      `<polygon points="${hexPoints(x, y, r * 0.95)}" fill="${face}"/>` +
-      `<g transform="translate(${x - 100 * s} ${y - 100 * s}) scale(${s})">${bug(kind, ink).replace('id="bee"', `id="bee-${color}"`).replace("url(#bee)", `url(#bee-${color})`)}</g>`
-    );
-  });
-  return svg(300, 160, parts.join("\n"));
-}
-
 export const hexbugsArt = (): Record<string, string> => {
-  const out: Record<string, string> = { "cover.svg": hexbugsCover() };
+  const out: Record<string, string> = {};
   for (const color of ["white", "black"] as const) {
     for (const kind of Object.keys(BUG_COLOR) as BugKind[]) out[`${color}-${kind}.svg`] = bugTile(kind, color);
   }
@@ -367,39 +339,7 @@ export function fourInARowFrame(): string {
   );
 }
 
-/** The box art: the frame upright, with red's winning diagonal lit. */
-export function fourInARowCover(): string {
-  const cell = 19;
-  const w = 7 * cell + 16;
-  const h = 6 * cell + 16;
-  const x0 = (300 - w) / 2;
-  const y0 = 160 - h - 10;
-  // By column, bottom up.
-  const cols = ["ry", "yr", "yrr", "ryyr", "y", "", ""];
-  const win = new Set(["0,0", "1,1", "2,2", "3,3"]);
-  const parts = [
-    `<rect x="${x0 - 14}" y="${y0 + h - 4}" width="${w + 28}" height="10" rx="3" fill="#163a80"/>`,
-    `<rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="8" fill="${FRAME_BLUE}"/>`,
-  ];
-  for (let col = 0; col < 7; col++) {
-    for (let row = 0; row < 6; row++) {
-      const cx = x0 + 8 + col * cell + cell / 2;
-      const cy = y0 + h - 8 - row * cell - cell / 2;
-      const c = cols[col]![row];
-      const fill = c === "r" ? DISC.red[0] : c === "y" ? DISC.yellow[0] : "#10264f";
-      parts.push(`<circle cx="${cx}" cy="${cy}" r="7.5" fill="${fill}"/>`);
-      if (c) parts.push(`<circle cx="${cx}" cy="${cy}" r="4.8" fill="none" stroke="#000" stroke-opacity="0.18" stroke-width="1.5"/>`);
-      if (win.has(`${col},${row}`)) parts.push(`<circle cx="${cx}" cy="${cy}" r="5.6" fill="none" stroke="#fff" stroke-width="1.8"/>`);
-    }
-  }
-  // A yellow disc about to drop.
-  const dx = x0 + 8 + 4 * cell + cell / 2;
-  parts.push(`<circle cx="${dx}" cy="${y0 - 11}" r="7.5" fill="${DISC.yellow[0]}"/>`);
-  return svg(300, 160, parts.join("\n"));
-}
-
 export const fourInARowArt = (): Record<string, string> => ({
-  "cover.svg": fourInARowCover(),
   "frame.svg": fourInARowFrame(),
   "red.svg": discTop("red", false),
   "red-won.svg": discTop("red", true),
@@ -452,61 +392,8 @@ function wallFace(color: Waller): string {
   return svg(560, 240, `<rect width="560" height="240" fill="${face}"/><path d="${lines.join(" ")}" stroke="${edge}" stroke-width="8" fill="none"/>`);
 }
 
-/** The box art: a corner of the board from above, with land walled off. */
-export function fourWallsCover(): string {
-  const u = 34;
-  const x0 = 150 - 3.5 * u;
-  const y0 = 80 - 2 * u;
-  const parts = [`<rect x="${x0 - 6}" y="${y0 - 6}" width="${7 * u + 12}" height="${4 * u + 12}" rx="6" fill="#5a4434"/>`];
-  const land: Record<string, Waller> = { "0,0": "red", "1,0": "red", "0,1": "red", "1,1": "red", "5,2": "blue", "6,2": "blue", "5,3": "blue", "6,3": "blue" };
-  for (let col = 0; col < 7; col++) {
-    for (let row = 0; row < 4; row++) {
-      const box = `x="${x0 + col * u + 3}" y="${y0 + row * u + 3}" width="${u - 6}" height="${u - 6}" rx="3"`;
-      parts.push(`<rect ${box} fill="#eadfc8"/>`);
-      const owner = land[`${col},${row}`];
-      if (owner) parts.push(`<rect ${box} fill="${WALLERS[owner][0]}" fill-opacity="0.3"/>`);
-    }
-  }
-  /** From a corner of the squares, one square across or down. */
-  const wall = (col: number, row: number, across: boolean, c: Waller) => {
-    const [w, h] = across ? [u - 2, 6] : [6, u - 2];
-    const x = x0 + col * u + (across ? 1 : -3);
-    const y = y0 + row * u + (across ? -3 : 1);
-    parts.push(
-      `<rect x="${x + 1.5}" y="${y + 3}" width="${w}" height="${h}" rx="1.5" fill="#000" fill-opacity="0.35"/>`,
-      `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.5" fill="${WALLERS[c][0]}" stroke="${WALLERS[c][1]}"/>`,
-    );
-  };
-  wall(2, 0, false, "red");
-  wall(2, 1, false, "yellow");
-  wall(0, 2, true, "red");
-  wall(1, 2, true, "blue");
-  wall(5, 2, true, "blue");
-  wall(6, 2, true, "red");
-  wall(5, 2, false, "blue");
-  wall(5, 3, false, "yellow");
-  wall(3, 2, true, "yellow");
-  wall(4, 1, false, "red");
-  const piece = (col: number, row: number, c: Waller, kind: "square" | "round") => {
-    const [x, y] = [x0 + (col + 0.5) * u, y0 + (row + 0.5) * u];
-    const [face, edge] = WALLERS[c];
-    parts.push(
-      kind === "square"
-        ? `<rect x="${x - 10}" y="${y - 10}" width="20" height="20" rx="2" fill="${face}" stroke="${edge}" stroke-width="2"/>`
-        : `<circle cx="${x}" cy="${y}" r="10.5" fill="${face}" stroke="${edge}" stroke-width="2"/>`,
-    );
-  };
-  piece(1, 0, "red", "square");
-  piece(0, 1, "red", "round");
-  piece(5, 3, "blue", "square");
-  piece(6, 2, "blue", "round");
-  piece(3, 1, "yellow", "round");
-  piece(3, 3, "yellow", "square");
-  return svg(300, 160, parts.join("\n"));
-}
-
 export const fourWallsArt = (): Record<string, string> => {
-  const out: Record<string, string> = { "cover.svg": fourWallsCover(), "board.svg": fourWallsBoard() };
+  const out: Record<string, string> = { "board.svg": fourWallsBoard() };
   for (const color of Object.keys(WALLERS) as Waller[]) {
     out[`${color}-square.svg`] = wallerTop(color, "square");
     out[`${color}-round.svg`] = wallerTop(color, "round");
@@ -567,41 +454,7 @@ export function dominoBack(): string {
   );
 }
 
-/** A short line of play: a double crosswise, the rest end to end. */
-export function dominoesCover(): string {
-  const u = 22; // a tile's short side
-  const parts: string[] = [];
-  // [x, y] of the middle, whether it lies along the line, and its pips (left or top first).
-  const line: [number, number, boolean, number, number][] = [
-    [45, 86, true, 2, 5],
-    [92, 86, true, 5, 6],
-    [127, 86, false, 6, 6],
-    [162, 86, true, 6, 3],
-    [209, 86, true, 3, 4],
-    // Round the corner, its four against the four.
-    [245, 74, false, 1, 4],
-  ];
-  for (const [x, y, along, a, b] of line) {
-    const [w, h] = along ? [2 * u, u] : [u, 2 * u];
-    const s = u / 300;
-    // The face is drawn upright; along the line, turned to read left to right.
-    const turn = along ? ` rotate(-90 ${x} ${y})` : "";
-    parts.push(
-      `<rect x="${x - w / 2 + 2}" y="${y - h / 2 + 5}" width="${w}" height="${h}" rx="3" fill="#000" fill-opacity="0.3"/>`,
-      `<rect x="${x - w / 2}" y="${y - h / 2 + 3}" width="${w}" height="${h}" rx="3" fill="#cfc6b1"/>`,
-      `<g transform="${turn.trim()} translate(${x - u / 2} ${y - u})"><g transform="scale(${s})">${tileFace(a, b)}</g></g>`,
-    );
-  }
-  // One more, about to be played.
-  parts.push(
-    `<g transform="rotate(-18 262 128)"><rect x="252" y="110" width="${u}" height="${2 * u}" rx="3" fill="#000" fill-opacity="0.3"/>` +
-      `<g transform="translate(250 106) scale(${u / 300})">${tileFace(1, 2)}</g></g>`,
-  );
-  return svg(300, 160, parts.join("\n"));
-}
-
 export const dominoesArt = (): Record<string, string> => ({
-  "cover.svg": dominoesCover(),
   "tiles.svg": dominoSheet(),
   "back.svg": dominoBack(),
 });
@@ -806,37 +659,11 @@ export function fireworksFuseChip(): string {
   );
 }
 
-export function fireworksCover(): string {
-  const [cw, ch] = FIREWORKS_CARD;
-  const scale = 0.135;
-  const fan = FIREWORKS_SUITS.map((suit, i) => {
-    const angle = (i - 2) * 14;
-    const x = 150 + (i - 2) * 28;
-    const y = 94 + Math.abs(i - 2) * 7;
-    return (
-      `<g transform="translate(${x} ${y}) rotate(${angle}) translate(${(-cw * scale) / 2} ${(-ch * scale) / 2}) scale(${scale})">` +
-      fireworksFace(suit, i + 1) +
-      `</g>`
-    );
-  }).join("\n");
-  return svg(
-    300,
-    160,
-    `<rect width="300" height="160" fill="#0d1220"/>` +
-      `<circle cx="48" cy="28" r="2" fill="#ffe580" fill-opacity="0.7"/>` +
-      `<circle cx="256" cy="34" r="2.2" fill="#8bc4ff" fill-opacity="0.7"/>` +
-      `<circle cx="222" cy="18" r="1.5" fill="#fff" fill-opacity="0.6"/>` +
-      `<circle cx="92" cy="16" r="1.6" fill="#ff8c7a" fill-opacity="0.65"/>` +
-      fan,
-  );
-}
-
 export const fireworksArt = (): Record<string, string> => ({
   "cards.svg": fireworksSheet(),
   "back.svg": fireworksBack(),
   "clue.svg": fireworksClueChip(),
   "fuse.svg": fireworksFuseChip(),
-  "cover.svg": fireworksCover(),
 });
 
 // ---------------------------------------------------------------- ludo
@@ -947,43 +774,7 @@ export function ludoBoard(): string {
   );
 }
 
-/** A pawn from the side, standing at (x, y), `h` high, as the models are turned. */
-function ludoPawn(colour: LudoColour, x: number, y: number, h: number): string {
-  const [face, edge, pale] = LUDO[colour];
-  const s = h / 5.67;
-  return (
-    `<ellipse cx="${x + 0.7 * s}" cy="${y + 0.1 * s}" rx="${2.3 * s}" ry="${0.75 * s}" fill="#000" fill-opacity="0.3"/>` +
-    `<g transform="translate(${x} ${y}) scale(${s} ${-s})" stroke="${edge}" stroke-width="0.12">` +
-    `<path d="M-1.8,0.1 C-1.8,-0.5 1.8,-0.5 1.8,0.1 V0.55 C1.6,0.8 0.75,1.7 0.62,3.1 H-0.62 C-0.75,1.7 -1.6,0.8 -1.8,0.55 Z" fill="${face}"/>` +
-    `<rect x="-1.09" y="3.02" width="2.18" height="0.36" rx="0.18" fill="${face}"/>` +
-    `<circle cx="0" cy="4.5" r="1.14" fill="${face}"/></g>` +
-    `<g transform="translate(${x} ${y}) scale(${s} ${-s})" fill="${pale}"><ellipse cx="-0.4" cy="4.92" rx="0.34" ry="0.24" transform="rotate(35 -0.4 4.92)"/>` +
-    `<path d="M-1.2,0.75 C-0.9,1.2 -0.55,1.9 -0.42,2.8 L-0.25,2.8 C-0.35,1.9 -0.6,1.2 -0.85,0.75 Z" fill-opacity="0.7"/></g>`
-  );
-}
-
-/** The box art: the middle of the board, everyone nearly home, and a six. */
-export function ludoCover(): string {
-  const pip = (x: number, y: number) => `<circle cx="${x}" cy="${y}" r="2.5" fill="#1f1d1b"/>`;
-  return svg(
-    300,
-    160,
-    // Framed, so that it lies on the card's felt like a board rather than being cut off.
-    `<defs><clipPath id="c"><rect x="19" y="11" width="262" height="138" rx="3"/></clipPath></defs>` +
-      `<rect x="11" y="3" width="278" height="154" rx="7" fill="#5a3218"/><rect x="16" y="8" width="268" height="144" rx="4.5" fill="none" stroke="#c9a04a" stroke-width="1.2"/>\n` +
-      `<g clip-path="url(#c)"><g transform="translate(150 84) scale(1 0.8) rotate(-14)">${ludoField(24)}</g></g>\n` +
-      ludoPawn("yellow", 171, 58, 40) +
-      ludoPawn("green", 106, 80, 44) +
-      ludoPawn("blue", 205, 101, 46) +
-      ludoPawn("red", 152, 134, 52) +
-      `\n<g transform="translate(243 124) rotate(12)"><rect x="-12" y="-9" width="28" height="28" rx="5" fill="#000" fill-opacity="0.3"/>` +
-      `<rect x="-14" y="-14" width="28" height="28" rx="5" fill="#fbf7ec" stroke="#cbbf9f"/>` +
-      [-6.5, 6.5].flatMap((x) => [-7.5, 0, 7.5].map((y) => pip(x, y))).join("") +
-      `</g>`,
-  );
-}
-
-export const ludoArt = (): Record<string, string> => ({ "cover.svg": ludoCover(), "board.svg": ludoBoard() });
+export const ludoArt = (): Record<string, string> => ({ "board.svg": ludoBoard() });
 
 function svg(width: number, height: number, body: string): string {
   return (
@@ -1259,44 +1050,9 @@ export function arcanaBack(): string {
   );
 }
 
-export function arcanaCover(): string {
-  const [cw, ch] = ARCANA_CARD;
-  const scale = 0.175;
-  const sample = [
-    arcanaMinorFace(ARCANA_SUITS[0], "7"),
-    arcanaMinorFace(ARCANA_SUITS[1], "REV"),
-    arcanaMajorFace("WILD"),
-    arcanaMinorFace(ARCANA_SUITS[2], "SKIP"),
-    arcanaMajorFace("W4"),
-  ];
-  const fan = sample
-    .map((face, i) => {
-      const angle = (i - 2) * 14;
-      const x = 150 + (i - 2) * 32;
-      const y = 96 + Math.abs(i - 2) * 7;
-      return (
-        `<g transform="translate(${x} ${y}) rotate(${angle}) translate(${(-cw * scale) / 2} ${(-ch * scale) / 2}) scale(${scale})">` +
-        face +
-        `</g>`
-      );
-    })
-    .join("\n");
-  return svg(
-    300,
-    160,
-    `<rect width="300" height="160" fill="#111022"/>` +
-      `<circle cx="38" cy="24" r="2" fill="${ARCANA_GOLD_LIGHT}" fill-opacity="0.7"/>` +
-      `<circle cx="264" cy="28" r="2.2" fill="${ARCANA_GOLD_LIGHT}" fill-opacity="0.7"/>` +
-      `<circle cx="232" cy="14" r="1.4" fill="#fff" fill-opacity="0.6"/>` +
-      `<circle cx="78" cy="18" r="1.5" fill="#fff" fill-opacity="0.5"/>` +
-      fan,
-  );
-}
-
 export const arcanaArt = (): Record<string, string> => ({
   "cards.svg": arcanaSheet(),
   "back.svg": arcanaBack(),
-  "cover.svg": arcanaCover(),
 });
 
 

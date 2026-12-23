@@ -23,7 +23,7 @@
       {@const turn = playing && active.has(seat.id)}
       <li class:turn style:--seat={seat.color}>
         {#if who}
-          <Avatar name={who.nickname} color={seat.color} size={30} away={!who.here} />
+          <Avatar name={who.nickname} color={seat.color} size={30} away={!who.here} computer={who.computer} />
         {:else}
           <span class="nobody"></span>
         {/if}

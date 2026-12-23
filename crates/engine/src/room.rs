@@ -154,6 +154,8 @@ pub struct Room {
     history: Vec<GameRecord>,
     carry: Value,
     aliases: Aliases,
+    /// The computer players' numbers.
+    bots: Rng,
 }
 
 impl Room {
@@ -211,6 +213,7 @@ impl Room {
             history: Vec::new(),
             carry: Value::Null,
             aliases: Aliases::new(&config.seed),
+            bots: Rng::new(&config.seed, Stream::Bots),
             manifest,
         };
         room.start_game()?;
@@ -418,14 +421,28 @@ impl Room {
         });
         self.carry = next.carry;
         if next.rotate_seats {
-            let n = self.seats.len();
-            let order: Vec<String> = self.seats.iter().map(|s| self.players[s].clone()).collect();
-            for (i, s) in self.seats.iter().enumerate() {
-                self.players
-                    .insert(s.clone(), order[(i + n - 1) % n].clone());
+            let players = std::mem::take(&mut self.players);
+            self.players = players
+                .into_iter()
+                .map(|(seat, player)| (self.next_seat(&seat).to_owned(), player))
+                .collect();
+            // What a player was told in private goes with them.
+            let mut log = std::mem::take(&mut self.log);
+            for seat in log.iter_mut().filter_map(|l| l.to.as_mut()).flatten() {
+                *seat = self.next_seat(seat).to_owned();
             }
+            self.log = log;
         }
         self.start_game()
+    }
+
+    /// The seat that whoever is in `seat` moves to when a match rotates its seats
+    /// (see [`Next`](crate::Next)). Whoever keeps track of the players moves them.
+    pub fn next_seat<'a>(&'a self, seat: &'a str) -> &'a str {
+        match self.seats.iter().position(|s| s == seat) {
+            Some(i) => &self.seats[(i + 1) % self.seats.len()],
+            None => seat,
+        }
     }
 
     // ---------------------------------------------------------------- players' actions
@@ -502,7 +519,7 @@ impl Room {
     }
 
     /// Moving within your own hand, or within one area, changes nothing the rules care about.
-    fn cosmetic(&self, seat: &str, action: &Action) -> bool {
+    pub fn cosmetic(&self, seat: &str, action: &Action) -> bool {
         let Action::Move { object, to } = action else {
             return false;
         };
@@ -792,6 +809,20 @@ impl Room {
         Ok(self
             .view_hook("hints", Some(seat), |r, ctx| r.hints(seat, object, ctx))?
             .unwrap_or_default())
+    }
+
+    /// What a computer player in `seat` would do now. `None`: nothing, for now;
+    /// or the pack has no computer player, the seat isn't active, the game is
+    /// over or the rules are off. Nothing happens until it's given to
+    /// [`Room::act`].
+    pub fn bot(&mut self, seat: &str) -> Result<Option<Action>, Error> {
+        if self.game.result.is_some() || !self.game.active.iter().any(|s| s == seat) {
+            return Ok(None);
+        }
+        let mut random = self.bots.clone();
+        let action = self.view_hook("bot", Some(seat), |r, ctx| r.bot(seat, &mut random, ctx));
+        self.bots = random;
+        Ok(action?.flatten())
     }
 
     /// The id `viewer` (`None`: a spectator) knows the object by right now.

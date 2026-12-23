@@ -10,6 +10,8 @@ import { label } from "./paint";
 export interface TableArt {
   /** Zone names, to turn to face whoever is looking. */
   labels: THREE.Object3D[];
+  /** Everything marked on the cloth: names (these and the seats') and the outlines of piles and areas. */
+  marks: THREE.Object3D[];
   /** Grids' own squares and points, with the image of the board they lie on: hidden once that shows. */
   ownCells: { cells: THREE.Object3D; art: string }[];
   /** Frees the cloth, whose textures are large. */
@@ -33,7 +35,7 @@ export function drawTable(scene: THREE.Scene, layout: Layout): TableArt {
   const manifest = layout.manifest;
   const size = (layout.handDistance + layout.card[1] + 6) * 2;
   const cloth = felt(size);
-  const art: TableArt = { labels: [], ownCells: [], dispose: () => cloth.dispose() };
+  const art: TableArt = { labels: [], marks: [], ownCells: [], dispose: () => cloth.dispose() };
   const table = new THREE.Mesh(new THREE.BoxGeometry(size, 2, size), cloth);
   table.position.y = -1;
   table.receiveShadow = true;
@@ -81,7 +83,9 @@ export function drawTable(scene: THREE.Scene, layout: Layout): TableArt {
       new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }),
     );
     mesh.rotation.x = -Math.PI / 2;
-    art.labels.push(place(mesh, x, z, rotation, 0.03));
+    const written = place(mesh, x, z, rotation, 0.03);
+    art.labels.push(written);
+    art.marks.push(written);
   };
   /** Faint lines, for cells a pack draws no frame or board for. */
   const faint = (points: number[]) => {
@@ -171,15 +175,14 @@ export function drawTable(scene: THREE.Scene, layout: Layout): TableArt {
       }
       case "pile": {
         const [w, d] = layout.card;
-        place(outline(w, d), zone.at[0], zone.at[1], zone.rotation ?? 0);
+        art.marks.push(place(outline(w, d), zone.at[0], zone.at[1], zone.rotation ?? 0));
         name(words(id), zone.at[0], zone.at[1] + d / 2 + 1.2, zone.rotation ?? 0, w * 1.4);
         break;
       }
       case "area": {
         const [w, d] = zone.size;
         if (zone.unmarked) break;
-        place(flat(w, d, "#ffffff", 0.06), zone.at[0], zone.at[1], zone.rotation ?? 0);
-        place(outline(w, d), zone.at[0], zone.at[1], zone.rotation ?? 0);
+        for (const mark of [flat(w, d, "#ffffff", 0.06), outline(w, d)]) art.marks.push(place(mark, zone.at[0], zone.at[1], zone.rotation ?? 0));
         const [ox, oz] = turn([0, d / 2 + 1.2], zone.rotation ?? 0);
         name(words(id), zone.at[0] + ox, zone.at[1] + oz, zone.rotation ?? 0, w);
         break;
@@ -199,7 +202,7 @@ export function drawTable(scene: THREE.Scene, layout: Layout): TableArt {
       new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }),
     );
     mesh.rotation.x = -Math.PI / 2;
-    place(mesh, x, z, seat.side, 0.03);
+    art.marks.push(place(mesh, x, z, seat.side, 0.03));
   }
   return art;
 }

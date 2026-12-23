@@ -980,6 +980,7 @@ fn a_game_ended_with_next_starts_the_next_game_of_the_match() {
         players: Some(vec!["ana".into(), "ben".into()]),
         ..RoomConfig::default()
     });
+    press(&mut r, "a", "secret");
     set_mode(&mut r, "next");
     let t = token(&r);
     accepted(mv(&mut r, "a", t, Location::zone_of("table")));
@@ -989,6 +990,9 @@ fn a_game_ended_with_next_starts_the_next_game_of_the_match() {
     assert_eq!(r.history()[0].players["a"], "ana");
     assert_eq!(r.history()[0].result.winners, ["a"]);
     assert_eq!(r.players()["a"], "ben", "seats rotated");
+    assert_eq!((r.next_seat("a"), r.next_seat("b")), ("b", "a"));
+    assert!(r.log_for(Some("a")).is_empty(), "ben wasn't told");
+    assert_eq!(r.log_for(Some("b")), ["only for you"], "ana still was");
     assert_eq!(
         location(&r, token(&r)),
         Location::cell("grid", 0, 0),

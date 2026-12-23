@@ -82,6 +82,7 @@ pub const PACKS: [(&str, &str); 13] = [
 pub fn settings() -> Settings {
     Settings {
         dice_time: 0.05,
+        computers_wait: Duration::from_millis(5),
         room_threads: 2,
         // Every test comes from one address, and some open many rooms.
         per_address: PerAddress {
@@ -296,7 +297,9 @@ impl Client {
 
     fn keep(&mut self, message: &ServerMessage, size: usize) {
         match message {
-            ServerMessage::Game { manifest, assets } => {
+            ServerMessage::Game {
+                manifest, assets, ..
+            } => {
                 // Another game: nothing of the last one is left.
                 self.manifest = manifest.clone().unwrap_or(Value::Null);
                 self.assets = assets.clone();
@@ -338,9 +341,14 @@ impl Client {
 
     /// Reads until this holds.
     pub async fn until(&mut self, done: impl Fn(&Client) -> bool) {
-        while !done(self) {
-            self.next().await.expect("the connection stays open");
-        }
+        let reading = async {
+            while !done(self) {
+                self.next().await.expect("the connection stays open");
+            }
+        };
+        timeout(PATIENCE, reading)
+            .await
+            .expect("it happens in time");
     }
 
     /// Reads until the server closes the connection, and gives its close code.
@@ -388,6 +396,12 @@ impl Client {
     pub async fn sit(&mut self, seat: Option<&str>) -> Result<(), Refusal> {
         let seat = seat.map(str::to_owned);
         self.request(|id| ClientMessage::Sit { id, seat }).await
+    }
+
+    pub async fn set_computer(&mut self, seat: &str, plays: bool) -> Result<(), Refusal> {
+        let seat = seat.to_owned();
+        self.request(|id| ClientMessage::SetComputer { id, seat, plays })
+            .await
     }
 
     pub async fn choose_game(&mut self, pack: Option<&str>) -> Result<(), Refusal> {

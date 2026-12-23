@@ -21,7 +21,7 @@
   "assets": {
     "cover": {
       "kind": "image",
-      "path": "cover.svg"
+      "path": "cover.webp"
     },
     "white-queen": {
       "kind": "image",

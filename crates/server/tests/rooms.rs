@@ -3,12 +3,12 @@
 
 mod common;
 
-use common::{Client, TestServer, settings};
+use common::{Client, PATIENCE, TestServer, settings};
 use opentabletop_physics::d6_face;
 use opentabletop_protocol::{
     ClientAction, ClientMessage, JoinError, Location, Refusal, ServerMessage, Stage, close,
 };
-use opentabletop_server::{ASSETS_PATH, Packs, PacksError};
+use opentabletop_server::{ASSETS_PATH, Packs, PacksError, Settings};
 use std::time::Duration;
 
 fn cell(col: i32, row: i32) -> Location {
@@ -641,8 +641,8 @@ async fn things_put_down_loose_lie_on_what_is_under_them() {
 async fn a_packs_assets_are_served_under_their_content() {
     let server = TestServer::start().await;
     let chess = &server.room("org.tabletop.chess", &["Ana"]).await[0];
-    // The board and twelve pieces, each where the room says.
-    assert_eq!(chess.assets.len(), 13, "{:?}", chess.assets);
+    // The cover, the board and twelve pieces, each where the room says.
+    assert_eq!(chess.assets.len(), 14, "{:?}", chess.assets);
     let board = &chess.assets["board"];
     assert!(
         board.starts_with("/api/assets/") && board.ends_with(".svg"),
@@ -682,9 +682,9 @@ async fn a_packs_assets_are_served_under_their_content() {
             .unwrap();
         assert_eq!(response.status(), 404, "{path}");
     }
-    // A pack with no art has no assets.
+    // A pack has only its own: here, no more than a cover.
     let dice = &server.room("org.tabletop.five-dice", &["Ana"]).await[0];
-    assert!(dice.assets.is_empty());
+    assert_eq!(dice.assets.keys().collect::<Vec<_>>(), ["cover"]);
 }
 
 /// A pack whose one asset is at `path`.
@@ -820,4 +820,404 @@ async fn the_host_chooses_the_game_inside_the_room_and_everyone_follows() {
     ben.until(|c| c.manifest.is_null() && c.stage == Some(Stage::Lobby))
         .await;
     assert!(server.peek(&code).await.1["game"].is_null());
+}
+
+#[tokio::test]
+async fn a_computer_takes_a_seat_and_plays_to_the_end() {
+    let server = TestServer::start().await;
+    let mut room = server
+        .room("org.tabletop.four-in-a-row", &["Ana", "Ben"])
+        .await;
+    let code = room[0].joined.code.clone();
+    let [ana, ben] = &mut room[..] else { panic!() };
+    let has_computers = |c: &Client| {
+        c.other
+            .iter()
+            .any(|m| matches!(m, ServerMessage::Game { computers, .. } if *computers))
+    };
+    assert!(has_computers(ana));
+
+    // The host seats it; it's no guest: it doesn't count, and can't be sat on.
+    assert_eq!(ben.set_computer("red", true).await, Err(Refusal::NotHost));
+    assert_eq!(
+        ana.set_computer("blue", true).await,
+        Err(Refusal::NoSuchSeat)
+    );
+    assert_eq!(ana.set_computer("yellow", true).await, Ok(()));
+    assert_eq!(
+        ana.set_computer("yellow", true).await,
+        Err(Refusal::SeatTaken)
+    );
+    assert_eq!(ben.sit(Some("yellow")).await, Err(Refusal::SeatTaken));
+    assert_eq!(
+        server.peek(&code).await.1["members"],
+        serde_json::json!(["Ana", "Ben"])
+    );
+    let computer = ana.members.iter().find(|m| m.computer).unwrap();
+    assert_eq!(computer.nickname, "Computer");
+    assert_eq!(computer.seat.as_deref(), Some("yellow"));
+    assert!(computer.here);
+
+    // Without rules it has nothing to go by; and it goes when asked to.
+    assert_eq!(ana.set_rules(false).await, Ok(()));
+    assert!(ana.members.iter().all(|m| !m.computer));
+    assert_eq!(ana.set_computer("yellow", true).await, Err(Refusal::NotNow));
+    assert_eq!(ana.set_rules(true).await, Ok(()));
+    assert_eq!(ana.set_computer("red", true).await, Ok(()));
+    assert_eq!(ana.set_computer("red", false).await, Ok(()));
+    assert!(ana.members.iter().all(|m| !m.computer));
+
+    // It answers each of Ana's moves, until someone wins or the frame is full.
+    assert_eq!(ana.sit(Some("red")).await, Ok(()));
+    assert_eq!(
+        ana.set_computer("red", false).await,
+        Err(Refusal::SeatTaken)
+    );
+    assert_eq!(ana.set_computer("yellow", true).await, Ok(()));
+    assert_eq!(ana.start().await, Ok(()));
+    ana.until(|c| c.game.is_some()).await;
+    let players = ana.game.as_ref().unwrap().players.clone().unwrap();
+    assert_eq!(players["yellow"], "Computer");
+    loop {
+        let mine = |c: &Client| c.game.as_ref().is_some_and(|g| g.active == ["red"]);
+        let over = |c: &Client| c.game.as_ref().is_some_and(|g| g.result.is_some());
+        ana.until(|c| mine(c) || over(c)).await;
+        if over(ana) {
+            break;
+        }
+        let disc = ana.at(&zone("red-discs")).id.clone();
+        let to = ana.hints(&disc).await.unwrap()[0].clone();
+        assert_eq!(ana.drag(&disc, to).await, Ok(()));
+    }
+    ana.until(|c| c.stage == Some(Stage::Finished)).await;
+    assert!(ana.log.iter().any(|l| l.starts_with("Yellow drops")));
+
+    // It stays for another, and leaves when the game changes.
+    assert_eq!(ana.start().await, Ok(()));
+    assert_eq!(ana.choose_game(Some("org.tabletop.chess")).await, Ok(()));
+    assert!(ana.members.iter().all(|m| !m.computer));
+    assert!(!has_computers_now(ana));
+    assert_eq!(ana.set_computer("white", true).await, Err(Refusal::NotNow));
+}
+
+/// Whether the game the room is set up for has computer players.
+fn has_computers_now(client: &Client) -> bool {
+    let last = client.other.iter().rev().find_map(|m| match m {
+        ServerMessage::Game { computers, .. } => Some(*computers),
+        _ => None,
+    });
+    last.expect("the server told of a game")
+}
+
+#[tokio::test]
+async fn a_room_with_only_computers_left_closes_and_never_makes_one_the_host() {
+    let server = TestServer::start().await;
+    let mut room = server
+        .room("org.tabletop.four-in-a-row", &["Ana", "Ben"])
+        .await;
+    let code = room[0].joined.code.clone();
+    assert_eq!(room[0].set_computer("red", true).await, Ok(()));
+    assert_eq!(room[0].set_computer("yellow", true).await, Ok(()));
+    let names = |c: &Client| -> Vec<String> {
+        let computers = c.members.iter().filter(|m| m.computer);
+        computers.map(|m| m.nickname.clone()).collect()
+    };
+    assert_eq!(names(&room[0]), ["Computer", "Computer 2"]);
+    // Both sides computers, everyone else watching.
+    assert_eq!(room[0].start().await, Ok(()));
+    room[1]
+        .until(|c| c.stage == Some(Stage::Finished) && c.game.is_some())
+        .await;
+    room[0].send(&ClientMessage::Leave).await;
+    let ben = room[1].joined.you;
+    room[1].until(|c| c.host == ben).await;
+    room[1].send(&ClientMessage::Leave).await;
+    assert_eq!(room[1].closed().await, Some(close::LEFT));
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(server.peek(&code).await.0, 404);
+}
+
+/// A pack for two with two tokens on the left, two in A's hand, a die, and these rules.
+fn small_pack(rules: &str) -> String {
+    let manifest = r##"{
+      id: "org.tabletop.small", name: "Small", version: "0.0.0", sdk: 0,
+      seats: [{ id: "a", name: "A", color: "#f00", side: 0 }, { id: "b", name: "B", color: "#00f", side: 180 }],
+      assets: {},
+      prototypes: {
+        token: { appearance: { shape: "token", diameter: 2, height: 0.5 } },
+        die: { appearance: { shape: "die", sides: 6, size: 1.6 } },
+      },
+      zones: {
+        left: { kind: "area", at: [-10, 0], size: [8, 8] },
+        right: { kind: "area", at: [10, 0], size: [8, 8] },
+        tray: { kind: "area", at: [0, 10], size: [8, 8] },
+        hand: { kind: "hand", owner: "a", visibility: "others" },
+      },
+      objects: [
+        { proto: "token", at: { zone: "left" } },
+        { proto: "token", at: { zone: "left" } },
+        { proto: "token", at: { zone: "hand" } },
+        { proto: "token", at: { zone: "hand" } },
+        { proto: "die", at: { zone: "tray" } },
+      ],
+    }"##;
+    format!("var pack = {{ default: {{ manifest: {manifest}, rules: {rules} }} }};")
+}
+
+/// A room for a small pack with these rules, with Ana the host and computers in
+/// these seats. They wait this long before they move.
+async fn with_computers(rules: &str, wait_ms: u64, seats: &[&str]) -> (TestServer, Client) {
+    let settings = Settings {
+        computers_wait: Duration::from_millis(wait_ms),
+        ..settings()
+    };
+    let server = TestServer::with(settings, &[("small", small_pack(rules))]).await;
+    let mut ana = server.room("org.tabletop.small", &["Ana"]).await.remove(0);
+    for seat in seats {
+        assert_eq!(ana.set_computer(seat, true).await, Ok(()));
+    }
+    (server, ana)
+}
+
+/// Rules for taking turns with a "go" button, with this `bot`, and more in `handle`.
+fn turns(each_turn: &str, bot: &str) -> String {
+    format!(
+        r#"{{
+          setup(ctx) {{ ctx.setActive(["a"]); return {{ n: 0 }}; }},
+          handle(intent, ctx) {{
+            if (intent.kind === "timeout") return ctx.timer("tick", 20);
+            if (!ctx.active.includes(intent.seat)) ctx.reject("No.");
+            ctx.state.n++;
+            ctx.log(intent.seat + " goes");
+            ctx.setActive(intent.seat === "a" ? ["b"] : ["a"]);
+            {each_turn}
+          }},
+          ui: () => [{{ id: "p", place: "bottom", body: [{{ kind: "button", id: "go", label: "Go" }}] }}],
+          bot(seat, ctx) {{ {bot} }},
+        }}"#
+    )
+}
+
+const GO: &str = r#"return { kind: "button", button: "go" };"#;
+
+#[tokio::test]
+async fn a_computer_that_fails_moves_anywhere_so_the_game_goes_on() {
+    let rules = r#"{
+      setup(ctx) { ctx.setActive(["a"]); return { n: 0 }; },
+      handle(intent, ctx) {
+        if (intent.kind !== "move" || !ctx.active.includes(intent.seat)) ctx.reject("No.");
+        ctx.state.n++;
+        ctx.log(intent.seat + " moves");
+        ctx.setActive(intent.seat === "a" ? ["b"] : ["a"]);
+      },
+      hints: (seat, object, ctx) => (ctx.active.includes(seat) ? [{ zone: "right" }, { zone: "left" }] : []),
+      bot(seat, ctx) { if (ctx.state.n > 2) ctx.state.missing.n; return { kind: "button", button: "nope" }; },
+    }"#;
+    let (_server, mut ana) = with_computers(rules, 5, &["a", "b"]).await;
+    assert_eq!(ana.start().await, Ok(()));
+    // Refused at first, then an error: it goes on past both.
+    ana.until(|c| c.log.len() >= 6).await;
+    assert_eq!(ana.log[..4], ["a moves", "b moves", "a moves", "b moves"]);
+}
+
+#[tokio::test]
+async fn a_computer_that_fails_never_fiddles_with_its_pieces_forever() {
+    // The only place its hints give is the hand its tokens are already in.
+    let rules = r#"{
+      setup(ctx) { ctx.setActive(["a"]); return {}; },
+      handle(intent, ctx) { ctx.reject("No."); },
+      hints: (seat, object, ctx) => (ctx.table.objects({ zone: "hand" }).some((o) => o.id === object) ? [{ zone: "hand" }] : []),
+      bot() { throw new Error("broken"); },
+    }"#;
+    let (_server, mut ana) = with_computers(rules, 5, &["a", "b"]).await;
+    assert_eq!(ana.start().await, Ok(()));
+    ana.until(|c| c.game.is_some()).await;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    ana.ask(|id| ClientMessage::Ping { id }).await;
+    assert_eq!(ana.updates.len(), 1, "nothing moved");
+}
+
+#[tokio::test]
+async fn nothing_that_happens_meanwhile_puts_off_a_computers_move() {
+    // A clock that ticks far more often than the computer waits.
+    let rules = turns(r#"ctx.timer("tick", 20);"#, GO);
+    let (_server, mut ana) = with_computers(&rules, 200, &["a", "b"]).await;
+    assert_eq!(ana.start().await, Ok(()));
+    ana.until(|c| c.log.len() >= 3).await;
+    assert_eq!(ana.log[..3], ["a goes", "b goes", "a goes"]);
+
+    // Ana fiddles with the tokens for as long as it takes.
+    let (_server, mut ana) = with_computers(&turns("", GO), 200, &["b"]).await;
+    assert_eq!(ana.sit(Some("a")).await, Ok(()));
+    assert_eq!(ana.start().await, Ok(()));
+    ana.until(|c| c.game.is_some()).await;
+    assert_eq!(ana.press("go").await, Ok(()));
+    let pressed = std::time::Instant::now();
+    while ana.log.len() < 2 {
+        assert!(pressed.elapsed() < PATIENCE, "it never moves");
+        let token = ana.in_zone("left")[0].id.clone();
+        assert_eq!(ana.drag(&token, zone("left")).await, Ok(()));
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(
+        pressed.elapsed() >= Duration::from_millis(150),
+        "it still waits"
+    );
+}
+
+#[tokio::test]
+async fn a_computer_with_nothing_to_do_waits_until_something_changes() {
+    // Everyone's active. The first computer waits for Ana's token to move; the
+    // second does one thing, though the first is asked before it.
+    let rules = r#"{
+      setup(ctx) { ctx.setActive(["a", "b"]); return { said: [], moved: 0 }; },
+      handle(intent, ctx) {
+        if (intent.kind === "timeout") { ctx.state.moved++; return; }
+        ctx.state.said.push(intent.seat);
+        ctx.log(intent.seat + " goes");
+        ctx.timer("later", 100);
+      },
+      hints: () => [{ zone: "right" }],
+      ui: () => [{ id: "p", place: "bottom", body: [{ kind: "button", id: "go", label: "Go" }] }],
+      status: (seat, ctx) => "moved " + ctx.state.moved,
+      bot(seat, ctx) {
+        const ready = seat === "b" ? ctx.state.said.length === 0 : ctx.state.moved === 1 && ctx.state.said.length === 1;
+        return ready ? { kind: "button", button: "go" } : null;
+      },
+    }"#;
+    let (_server, mut ana) = with_computers(rules, 5, &["a", "b"]).await;
+    assert_eq!(ana.start().await, Ok(()));
+    ana.until(|c| c.status() == "moved 2").await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    ana.ask(|id| ClientMessage::Ping { id }).await;
+    assert_eq!(ana.log, ["b goes", "a goes"], "and no move at random");
+    assert_eq!(ana.in_zone("left").len(), 2);
+}
+
+#[tokio::test]
+async fn a_computer_waits_for_its_dice_to_land() {
+    let rules = r#"{
+      setup(ctx) { ctx.setActive(["a"]); return { n: 0 }; },
+      handle(intent, ctx) {
+        ctx.log(intent.kind);
+        ctx.state.n++;
+        if (ctx.state.n === 4) ctx.end({ winners: ["a"], reason: "Enough." });
+      },
+      ui: () => [{ id: "p", place: "bottom", body: [{ kind: "button", id: "go", label: "Go" }] }],
+      bot(seat, ctx) {
+        const die = ctx.table.objects({ zone: "tray" })[0] ?? ctx.table.objects().find((o) => o.proto === "die");
+        return ctx.state.n % 2 ? { kind: "button", button: "go" } : { kind: "roll", dice: [die.id] };
+      },
+    }"#;
+    // Only once they've landed does it see an even count and roll again.
+    let (_server, mut ana) = with_computers(rules, 1, &["a", "b"]).await;
+    assert_eq!(ana.start().await, Ok(()));
+    ana.until(|c| c.stage == Some(Stage::Finished) && c.log.len() == 4)
+        .await;
+    assert_eq!(ana.log, ["roll", "settled", "roll", "settled"]);
+}
+
+#[tokio::test]
+async fn a_computer_plays_on_while_its_opponent_is_away() {
+    let (server, mut ana) = with_computers(&turns("", GO), 100, &["b"]).await;
+    assert_eq!(ana.sit(Some("a")).await, Ok(()));
+    assert_eq!(ana.start().await, Ok(()));
+    ana.until(|c| c.game.is_some()).await;
+    assert_eq!(ana.press("go").await, Ok(()));
+    let joined = ana.joined.clone();
+    drop(ana);
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    let mut ana = Client::connect(&server, joined).await;
+    // It moved meanwhile, and the game goes on from there.
+    ana.until(|c| c.game.is_some()).await;
+    assert_eq!(ana.log, ["a goes", "b goes"]);
+    assert_eq!(ana.press("go").await, Ok(()));
+    ana.until(|c| c.log.len() == 4).await;
+}
+
+#[tokio::test]
+async fn in_a_series_the_players_swap_seats_as_well_as_their_names() {
+    let server = TestServer::start().await;
+    let mut room = server
+        .room("org.tabletop.chess", &["Ana", "Ben", "Cy"])
+        .await;
+    let [ana, ben, cy] = &mut room[..] else {
+        unreachable!()
+    };
+    let options = serde_json::json!({ "series": 2 });
+    let options = options.as_object().unwrap().clone();
+    assert_eq!(
+        ana.request(|id| ClientMessage::SetOptions { id, options })
+            .await,
+        Ok(())
+    );
+    assert_eq!(ana.sit(Some("white")).await, Ok(()));
+    assert_eq!(ben.sit(Some("black")).await, Ok(()));
+    assert_eq!(ana.start().await, Ok(()));
+    let seat = |c: &Client| c.game.as_ref().and_then(|g| g.seat.clone());
+    ben.until(|c| seat(c).as_deref() == Some("black")).await;
+
+    // Ana wins the first; in the second, she has the black pieces.
+    assert_eq!(ben.press("resign").await, Ok(()));
+    for (client, now) in [
+        (&mut *ana, Some("black")),
+        (&mut *ben, Some("white")),
+        (&mut *cy, None),
+    ] {
+        client.until(|c| c.game_number() == 2).await;
+        assert_eq!(seat(client).as_deref(), now);
+        assert_eq!(client.players()["white"], "Ben");
+        let seats: Vec<_> = client.members.iter().map(|m| m.seat.as_deref()).collect();
+        assert_eq!(seats, [Some("black"), Some("white"), None]);
+    }
+    let pawn = ana.at(&cell(4, 1)).id.clone();
+    assert!(ana.drag(&pawn, cell(4, 3)).await.is_err(), "not hers now");
+    let pawn = ben.at(&cell(4, 1)).id.clone();
+    assert_eq!(ben.drag(&pawn, cell(4, 3)).await, Ok(()));
+
+    // She wins that too, so the series.
+    assert_eq!(ben.press("resign").await, Ok(()));
+    ana.until(|c| c.stage == Some(Stage::Finished) && c.game.as_ref().unwrap().result.is_some())
+        .await;
+    let result = ana.game.as_ref().unwrap().result.clone().unwrap();
+    assert_eq!(result.winners, ["black"]);
+    assert_eq!(
+        result.reason,
+        "White resigned. Ana wins the series: Ben 0, Ana 2."
+    );
+    assert_eq!(seat(ana).as_deref(), Some("black"), "the match is over");
+}
+
+#[tokio::test]
+async fn computers_and_seats_nobody_holds_swap_too_when_time_ends_a_game() {
+    // Each game ends on its own; the computer says which seat it has.
+    let rules = r#"{
+      setup(ctx) { ctx.setActive(["a", "b"]); return { said: false }; },
+      handle(intent, ctx) {
+        if (intent.kind === "timeout") {
+          const next = ctx.match.game < 3 ? { carry: null, rotateSeats: true } : undefined;
+          return ctx.end({ winners: [], reason: "Time.", next });
+        }
+        ctx.log(ctx.players[intent.seat] + " is " + intent.seat);
+        ctx.state.said = true;
+        ctx.timer("end", 400);
+      },
+      ui: () => [{ id: "p", place: "bottom", body: [{ kind: "button", id: "go", label: "Go" }] }],
+      bot: (seat, ctx) => (ctx.state.said ? null : { kind: "button", button: "go" }),
+    }"#;
+    let (server, mut ana) = with_computers(rules, 20, &["b"]).await;
+    let ben = server.join(&ana.joined.code, "Ben").await.unwrap();
+    let mut ben = Client::connect(&server, ben).await;
+    assert_eq!(ben.sit(Some("a")).await, Ok(()));
+    assert_eq!(ana.start().await, Ok(()));
+    // Ben goes; his seat goes on without him, and Ana takes it where it is.
+    ben.send(&ClientMessage::Leave).await;
+    ana.until(|c| c.game_number() == 2).await;
+    assert_eq!(ana.sit(Some("a")).await, Err(Refusal::SeatTaken));
+    assert_eq!(ana.sit(Some("b")).await, Ok(()));
+    ana.until(|c| c.stage == Some(Stage::Finished) && c.log.len() == 3)
+        .await;
+    assert_eq!(ana.log, ["Computer is b", "Computer is a", "Computer is b"]);
+    let seat = ana.game.as_ref().unwrap().seat.clone();
+    assert_eq!(seat.as_deref(), Some("a"));
 }

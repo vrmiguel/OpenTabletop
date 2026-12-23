@@ -11,6 +11,7 @@
   const manifest = $derived(room.manifest);
   const code = $derived(room.joined?.code ?? "");
   const playerIn = (seat: string) => room.members.find((m) => m.seat === seat);
+  const people = $derived(room.members.filter((m) => !m.computer));
   const spectators = $derived(room.members.filter((m) => !m.seat));
   const taken = $derived(room.members.filter((m) => m.seat).length);
   const minPlayers = $derived(manifest ? (manifest.minPlayers ?? manifest.seats.length) : 0);
@@ -97,9 +98,9 @@
     {/if}
 
     <section>
-      <h3 class="eyebrow">In the room <span class="count">{room.members.length}</span></h3>
+      <h3 class="eyebrow">In the room <span class="count">{people.length}</span></h3>
       <ul class="people">
-        {#each room.members as m (m.id)}
+        {#each people as m (m.id)}
           <li class:away={!m.here}>
             <Avatar name={m.nickname} size={24} away={!m.here} />
             {m.nickname}{#if m.id === room.host}<span class="badge host">Host</span>{/if}{#if m.id === room.you}<span class="badge you">You</span>{/if}
@@ -125,14 +126,24 @@
             <span class="side">{seat.name}</span>
             {#if who}
               <span class="who" class:away={!who.here}>
-                <Avatar name={who.nickname} color={seat.color} size={30} away={!who.here} />
+                <Avatar name={who.nickname} color={seat.color} size={30} away={!who.here} computer={who.computer} />
                 <b>{who.nickname}</b>
                 {#if who.id === room.host}<span class="badge host">Host</span>{/if}
                 {#if who.id === room.you}<span class="badge you">You</span>{/if}
                 {#if !who.here}<span class="badge">Away</span>{/if}
               </span>
+              {#if who.computer && room.isHost}
+                <button class="btn small" aria-label="Remove {who.nickname} from {seat.name}" onclick={() => room.setComputer(seat.id, false)}>
+                  Remove
+                </button>
+              {/if}
             {:else}
               <span class="empty">Open</span>
+              {#if room.computers && room.isHost && room.rules}
+                <button class="btn small" aria-label="Add computer as {seat.name}" onclick={() => room.setComputer(seat.id, true)}>
+                  Add computer
+                </button>
+              {/if}
               <button class="btn small brass" onclick={() => room.sit(seat.id)}>Play as {seat.name}</button>
             {/if}
           </li>
@@ -400,7 +411,9 @@
     font-size: 0.82rem;
   }
   .setting select {
+    flex: none;
     width: auto;
+    max-width: 60%;
     min-width: 7rem;
   }
 

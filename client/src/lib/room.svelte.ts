@@ -86,6 +86,8 @@ export class Room {
   manifest = $state.raw<Manifest | null>(null);
   /** Where the pack's art is, by asset name: what the server has of it. */
   assets = $state.raw<Record<string, string>>({});
+  /** Whether the computer can play the game. */
+  computers = $state(false);
   host = $state(0);
   members = $state.raw<Member[]>([]);
   stage = $state<Stage | null>(null);
@@ -184,6 +186,7 @@ export class Room {
         // The game the room is set up for, or another: it all comes again.
         this.manifest = message.manifest;
         this.assets = message.assets;
+        this.computers = message.computers;
         this.view = null;
         this.log = [];
         break;
@@ -255,6 +258,8 @@ export class Room {
   }
 
   sit = (seat: string | null) => this.#do((id) => ({ type: "sit", id, seat }));
+  /** Puts a computer player in a free seat, or takes it away: host only. */
+  setComputer = (seat: string, plays: boolean) => this.#do((id) => ({ type: "set_computer", id, seat, plays }));
   setOptions = (options: Record<string, OptionValue>) => this.#do((id) => ({ type: "set_options", id, options }));
   setRules = (rules: boolean) => this.#do((id) => ({ type: "set_rules", id, rules }));
   start = () => this.#do((id) => ({ type: "start", id }));

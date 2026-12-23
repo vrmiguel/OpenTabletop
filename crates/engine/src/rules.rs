@@ -194,6 +194,18 @@ pub trait Rules {
     fn ui(&self, _seat: Option<&str>, _ctx: &ViewCtx<'_>) -> Result<Vec<Panel>, HookError> {
         Ok(Vec::new())
     }
+
+    /// What a computer player in `seat` does next, given what that seat sees;
+    /// `None` if it waits, or the pack has no computer player. `random` is apart
+    /// from the game's own.
+    fn bot(
+        &self,
+        _seat: &str,
+        _random: &mut Rng,
+        _ctx: &ViewCtx<'_>,
+    ) -> Result<Option<Action>, HookError> {
+        Ok(None)
+    }
 }
 
 /// What every hook can read.

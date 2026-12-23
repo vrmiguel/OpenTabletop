@@ -27,6 +27,7 @@ fn limits() -> Limits {
         load: Duration::from_millis(500),
         hook: Duration::from_millis(100),
         view: Duration::from_millis(100),
+        bot: Duration::from_millis(50),
     }
 }
 
@@ -215,4 +216,84 @@ fn a_script_that_isnt_a_pack_is_refused() {
         Pack::load(bad, limits()),
         Err(LoadError::Manifest(_))
     ));
+}
+
+#[test]
+fn a_computer_player_sees_its_seat_draws_its_own_numbers_and_changes_nothing() {
+    // Drawing numbers leaves the game's own as they were.
+    let rules = r#"{
+      setup(ctx) { ctx.setActive("a"); return { n: 0 }; },
+      handle(intent, ctx) { ctx.state.n = ctx.random.int(1, 1e9); },
+      ui: () => [{ id: "p", place: "bottom", body: [{ kind: "button", id: "go", label: "Go" }] }],
+      bot(seat, ctx) { return { kind: "button", button: seat + ctx.random.int(1, 1e9) }; },
+    }"#;
+    let chosen = |room: &mut Room| match room.bot("a").unwrap() {
+        Some(Action::Button { button }) => button,
+        other => panic!("{other:?}"),
+    };
+    let (mut asked, mut left) = (room_of(rules), room_of(rules));
+    let (first, second) = (chosen(&mut asked), chosen(&mut asked));
+    assert!(first.starts_with('a'));
+    assert_ne!(first, second, "its numbers go on");
+    assert_eq!(press(&mut asked).unwrap(), Verdict::Accepted);
+    assert_eq!(press(&mut left).unwrap(), Verdict::Accepted);
+    assert_eq!(
+        asked.state(),
+        left.state(),
+        "the game's numbers are the same"
+    );
+
+    // One that takes too long or answers nonsense is an error.
+    let active = "setup(ctx) { ctx.setActive('a'); return { n: 0 }; }";
+    let bot =
+        |body: &str| room_of(&format!("{{ {active}, bot(seat, ctx) {{ {body} }} }}")).bot("a");
+    for (body, says) in [
+        ("for (;;) {}", "took longer than 50 ms"),
+        ("return { kind: 'dance' };", "dance"),
+    ] {
+        let message = hook_error(bot(body).unwrap_err());
+        assert!(message.contains(says), "{body}: {message}");
+    }
+    // Null is waiting; and no hook, or a seat that isn't active, is no answer.
+    assert_eq!(bot("return null;").unwrap(), None);
+    assert_eq!(room_of(&format!("{{ {active} }}")).bot("a").unwrap(), None);
+    let resting = "{ setup: () => ({}), bot() { throw new Error('asked'); } }";
+    assert_eq!(room_of(resting).bot("a").unwrap(), None);
+}
+
+#[test]
+fn a_computer_player_sees_no_more_than_a_player_in_its_seat() {
+    let source = r##"var pack = { default: {
+      manifest: {
+        id: "org.tabletop.secrets", name: "Secrets", version: "0.0.0", sdk: 0,
+        seats: [{ id: "a", name: "A", color: "#f00", side: 0 }, { id: "b", name: "B", color: "#00f", side: 180 }],
+        assets: { cards: { kind: "cardSheet", path: "cards.png", cols: 2, rows: 1, back: "back.png" } },
+        prototypes: {
+          hearts: { appearance: { shape: "card", size: [6, 9], sheet: "cards", index: 0 } },
+          spades: { appearance: { shape: "card", size: [6, 9], sheet: "cards", index: 1 } },
+        },
+        zones: {
+          "a-hand": { kind: "hand", owner: "a", at: [0, 20], size: [30, 9] },
+          "b-hand": { kind: "hand", owner: "b", at: [0, -20], size: [30, 9] },
+        },
+        objects: [
+          { proto: "hearts", at: { zone: "a-hand" } },
+          { proto: "spades", at: { zone: "b-hand" } },
+        ],
+      },
+      rules: {
+        setup(ctx) { ctx.setActive(["a", "b"]); return {}; },
+        bot: (seat, ctx) => ({ kind: "button", button: JSON.stringify(["a-hand", "b-hand"].map((zone) => ctx.table.objects({ zone }))) }),
+      },
+    } };"##;
+    let pack = Pack::load(source, limits()).unwrap();
+    let rules = pack.rules.map(|r| Box::new(r) as Box<dyn Rules>);
+    let mut room = Room::new(pack.manifest, rules, RoomConfig::default()).unwrap();
+    for (seat, own, other) in [("a", "hearts", "spades"), ("b", "spades", "hearts")] {
+        let Some(Action::Button { button: seen }) = room.bot(seat).unwrap() else {
+            panic!("no answer");
+        };
+        assert!(seen.contains(own), "{seat} sees its own card: {seen}");
+        assert!(!seen.contains(other), "{seat} sees the other's: {seen}");
+    }
 }

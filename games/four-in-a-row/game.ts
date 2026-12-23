@@ -8,6 +8,8 @@
 //
 // The frame stands up on the table, facing the players, who both sit in front
 // of it. A disc dropped anywhere over a column falls to the bottom of it.
+//
+// The computer can play either side, at three levels: see think.ts.
 
 import {
   defineGame,
@@ -18,9 +20,8 @@ import {
   type NamesOf,
   type SeenTable,
 } from "../../sdk/src/index.ts";
+import { COLS, ROWS, choose } from "./think.ts";
 
-const COLS = 7;
-const ROWS = 6;
 const CELL = 5;
 /** Discs each player has: enough to fill half the frame. */
 const DISCS = (COLS * ROWS) / 2;
@@ -47,7 +48,7 @@ const manifest = defineManifest({
     { id: "yellow", name: "Yellow", color: "#e8b923", side: 0 },
   ],
   assets: {
-    cover: image("cover.svg"),
+    cover: image("cover.webp"),
     frame: image("frame.svg"),
     red: image("red.svg"),
     "red-won": image("red-won.svg"),
@@ -88,6 +89,9 @@ const manifest = defineManifest({
     "yellow-discs": { kind: "area", at: [10.5, 12], size: [18, 12] },
   },
   objects: [{ proto: "frame", at: { free: [0, 0, -4] } }],
+  options: {
+    level: { label: "How well the computer plays", choices: ["easy", "medium", "hard"], default: "medium" },
+  },
 });
 
 type N = NamesOf<typeof manifest>;
@@ -194,6 +198,13 @@ export default defineGame(manifest, {
     const o = table.object(object);
     if (result || seat !== state.turn || o?.owner !== seat || table.grid("frame").cellOf(o.location)) return [];
     return landings(table).map((cell) => ({ zone: "frame" as const, cell }));
+  },
+
+  bot(seat, { table, options, random }) {
+    const grid = holes(table).map((column) => column.map((who) => (who === null ? 0 : who === seat ? 1 : -1)));
+    const col = choose(grid, options.level, random);
+    const disc = random.pick(table.objects({ zone: supply(seat) }));
+    return { kind: "move", object: disc.id, to: { zone: "frame", cell: landing(table, col)! } };
   },
 
   status(seat, { state, result }) {

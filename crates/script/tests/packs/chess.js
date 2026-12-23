@@ -59,6 +59,7 @@ var pack = (() => {
       { id: "black", name: "Black", color: "#222", side: 180 }
     ],
     assets: {
+      cover: { kind: "image", path: "cover.webp" },
       board: { kind: "image", path: "board.svg" },
       ...Object.fromEntries(
         COLORS.flatMap((c) => TYPES.map((t) => [`${c}-${t}`, { kind: "model", path: `${c}-${t}.glb` }]))

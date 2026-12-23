@@ -15,6 +15,8 @@ pub struct PackSource {
     pub manifest: Arc<Manifest>,
     pub manifest_json: Arc<Value>,
     pub info: PackInfo,
+    /// Whether the computer can play it.
+    pub computers: bool,
     /// Where each of its assets is served, by name: only those whose file is
     /// there. The client draws the others itself.
     pub assets: BTreeMap<String, String>,
@@ -148,6 +150,7 @@ impl Packs {
                 manifest: pack.manifest,
                 manifest_json: pack.manifest_json,
                 info,
+                computers: pack.bots,
                 assets,
             };
             if packs.by_id.insert(id.clone(), Arc::new(entry)).is_some() {

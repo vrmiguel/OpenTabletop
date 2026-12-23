@@ -63,6 +63,7 @@ const perSeat = <P extends string, Z>(prefix: P, zone: (s: Seat) => Z) =>
 const manifest = defineManifest({
   id: "org.tabletop.goofspiel",
   name: "Goofspiel",
+  about: "Also known as the Game of Pure Strategy: bid a card in secret for each prize. Win or lose, that card is gone.",
   version: "0.1.0",
   sdk: 0,
   seats: [
@@ -72,6 +73,7 @@ const manifest = defineManifest({
   ],
   minPlayers: 2,
   assets: {
+    cover: { kind: "image", path: "cover.webp" },
     faces: { kind: "cardSheet", path: "cards.svg", cols: 13, rows: 4, back: "back" },
     back: { kind: "image", path: "back.svg" },
   },

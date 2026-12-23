@@ -3,7 +3,9 @@ use crate::connection::Connection;
 use crate::names::{new_token, random, random_seed, tidy_nickname};
 use crate::packs::PackSource;
 use crate::physics::{self, Poses};
-use opentabletop_engine::{Action, Location, ObjectId, Room, RoomConfig, Rules, Seed, Verdict};
+use opentabletop_engine::{
+    Action, Filter, Location, ObjectId, Room, RoomConfig, Rules, Seed, Verdict,
+};
 use opentabletop_physics::{FRAME_MS, Pose};
 use opentabletop_protocol::{
     ClientAction, ClientMessage, JoinError, Joined, LogChange, Member, MemberId, Refusal, Rolling,
@@ -48,11 +50,18 @@ const NICKNAME: usize = 24;
 
 struct Seat {
     nickname: String,
-    token: Token,
+    /// `None` for a computer player: nobody can connect as it.
+    token: Option<Token>,
     seat: Option<String>,
     connection: Option<Connection>,
     /// The last update this connection got, every part included.
     sent: Option<Update>,
+}
+
+impl Seat {
+    fn computer(&self) -> bool {
+        self.token.is_none()
+    }
 }
 
 /// A match being played, or the last one, still on the table.
@@ -69,6 +78,9 @@ struct Game {
     poses_game: u32,
     /// How things put down loose were turned, in degrees clockwise.
     turns: HashMap<ObjectId, f32>,
+    /// How many of the match's games are over and done with here: whoever played
+    /// them sits where they do in the next.
+    concluded: usize,
     /// Games played in this room before this match.
     before: u32,
 }
@@ -201,6 +213,9 @@ pub(crate) struct RoomTask {
     /// Games played here for games set up before this one.
     played: u32,
     dice: fastrand::Rng,
+    /// When a computer player who is to move does. `None`: none is, or none had
+    /// anything to do and they wait for something to change.
+    computers_move: Option<Instant>,
     /// When the last connection was lost, or the room was made.
     empty_since: Option<Instant>,
     /// Who is in the room changed, so everyone is told.
@@ -229,6 +244,7 @@ impl RoomTask {
             game: None,
             played: 0,
             dice: fastrand::Rng::with_seed(random_seed()),
+            computers_move: None,
             empty_since: Some(Instant::now()),
             members_changed: false,
             game_changed: false,
@@ -280,6 +296,9 @@ impl RoomTask {
             if let Some(first) = game.in_air.first() {
                 wake = wake.min(first.lands);
             }
+            if let Some(at) = self.computers_move {
+                wake = wake.min(at);
+            }
         }
         wake
     }
@@ -304,16 +323,92 @@ impl RoomTask {
             self.game_changed = true;
         }
         self.after_game_change();
+        if self.computers_move.is_some_and(|at| at <= now) {
+            self.computers_move = None;
+            // The first with something to do does it; the others see it first.
+            for seat in self.computers_up() {
+                if self.play_computer(&seat) {
+                    break;
+                }
+            }
+        }
+    }
+
+    /// The computer players who are to move: none while dice are in the air. They
+    /// play on when nobody is connected, as the game's own clocks run on too.
+    fn computers_up(&self) -> Vec<String> {
+        let playing = self.game.as_ref().filter(|g| {
+            self.stage == Stage::Playing && g.in_air.is_empty() && g.room.result().is_none()
+        });
+        let Some(game) = playing else {
+            return Vec::new();
+        };
+        self.members
+            .values()
+            .filter(|m| m.computer())
+            .filter_map(|m| m.seat.clone())
+            .filter(|s| game.room.active().contains(s))
+            .collect()
+    }
+
+    /// A computer player moves: as its pack says, or if that fails, anywhere it
+    /// may go, so that the game goes on. Whether it did anything.
+    fn play_computer(&mut self, seat: &str) -> bool {
+        let Some(game) = &mut self.game else {
+            return false;
+        };
+        let done = match game.room.bot(seat) {
+            Ok(Some(action)) => match game.room.act(seat, action) {
+                Ok(Verdict::Accepted) => true,
+                Ok(Verdict::Rejected(reason)) => {
+                    warn!(code = %self.code, seat, reason, "a computer's move was refused");
+                    false
+                }
+                Err(error) => {
+                    warn!(code = %self.code, seat, %error, "a computer's move failed");
+                    false
+                }
+            },
+            // It waits.
+            Ok(None) => return false,
+            Err(error) => {
+                warn!(code = %self.code, seat, %error, "a computer couldn't choose a move");
+                false
+            }
+        };
+        let done = done || move_anywhere(&mut game.room, seat, &mut self.dice);
+        if done {
+            self.game_changed = true;
+            self.after_game_change();
+        }
+        done
     }
 
     /// Whatever changed the game: dice thrown or moved, a match that's over.
     fn after_game_change(&mut self) {
         let Some(game) = &mut self.game else { return };
+        // The match's next game may begin with everyone a seat further on.
+        for ended in &game.room.history()[game.concluded..] {
+            if ended.result.next.as_ref().is_some_and(|n| n.rotate_seats) {
+                for seat in self.members.values_mut().filter_map(|m| m.seat.as_mut()) {
+                    *seat = game.room.next_seat(seat).to_owned();
+                }
+                self.members_changed = true;
+            }
+        }
+        game.concluded = game.room.history().len();
         game.track(&mut self.dice, self.app.settings.dice_time);
         let over = game.room.result().is_some_and(|r| r.next.is_none());
         if over && self.stage == Stage::Playing {
             self.stage = Stage::Finished;
             self.members_changed = true;
+        }
+        if self.computers_up().is_empty() {
+            self.computers_move = None;
+        } else if self.game_changed {
+            // Once they wait to move, nothing else (a clock ticking, say) puts it off.
+            let wait = self.app.settings.computers_wait;
+            self.computers_move.get_or_insert(Instant::now() + wait);
         }
     }
 
@@ -366,9 +461,29 @@ impl RoomTask {
             game: self.pack.as_ref().map(|p| p.info.name.clone()),
             stage: self.stage,
             host: nickname(&self.host).unwrap_or_default(),
-            members: self.members.values().map(|m| m.nickname.clone()).collect(),
-            full: self.members.len() >= self.app.settings.max_members,
+            members: self.people().map(|(_, m)| m.nickname.clone()).collect(),
+            full: self.full(),
         }
+    }
+
+    /// The members who aren't computers, in the order they joined.
+    fn people(&self) -> impl Iterator<Item = (MemberId, &Seat)> {
+        self.members
+            .iter()
+            .filter(|(_, m)| !m.computer())
+            .map(|(&id, m)| (id, m))
+    }
+
+    /// Computers don't count: a pack only has so many seats for them.
+    fn full(&self) -> bool {
+        self.people().count() >= self.app.settings.max_members
+    }
+
+    fn nickname_taken(&self, nickname: &str) -> bool {
+        let nickname = nickname.to_lowercase();
+        self.members
+            .values()
+            .any(|m| m.nickname.to_lowercase() == nickname)
     }
 
     /// What everyone is told about the game the room is set up for.
@@ -380,6 +495,7 @@ impl RoomTask {
                 .as_ref()
                 .map(|p| p.assets.clone())
                 .unwrap_or_default(),
+            computers: self.pack.as_ref().is_some_and(|p| p.computers),
         }
     }
 
@@ -394,11 +510,10 @@ impl RoomTask {
 
     fn join(&mut self, nickname: &str) -> Result<Joined, JoinError> {
         let nickname = tidy_nickname(nickname, NICKNAME).ok_or(JoinError::BadNickname)?;
-        if self.members.len() >= self.app.settings.max_members {
+        if self.full() {
             return Err(JoinError::RoomFull);
         }
-        let taken = |m: &Seat| m.nickname.to_lowercase() == nickname.to_lowercase();
-        if self.members.values().any(taken) {
+        if self.nickname_taken(&nickname) {
             return Err(JoinError::NicknameTaken);
         }
         self.last_member += 1;
@@ -411,7 +526,7 @@ impl RoomTask {
             you,
             Seat {
                 nickname,
-                token: token.clone(),
+                token: Some(token.clone()),
                 seat: None,
                 connection: None,
                 sent: None,
@@ -426,7 +541,11 @@ impl RoomTask {
     }
 
     fn attach(&mut self, token: &Token, connection: Connection) -> bool {
-        let Some((&you, member)) = self.members.iter_mut().find(|(_, m)| m.token == *token) else {
+        let Some((&you, member)) = self
+            .members
+            .iter_mut()
+            .find(|(_, m)| m.token.as_ref() == Some(token))
+        else {
             return false;
         };
         if let Some(old) = member.connection.replace(connection.clone()) {
@@ -451,6 +570,9 @@ impl RoomTask {
             // The connection said hello already.
             ClientMessage::Hello { .. } => (None, Err(Refusal::NotNow)),
             ClientMessage::Sit { id, seat } => (Some(id), self.sit(member, seat)),
+            ClientMessage::SetComputer { id, seat, plays } => {
+                (Some(id), self.set_computer(member, seat, plays))
+            }
             ClientMessage::SetOptions { id, options } => {
                 (Some(id), self.set_options(member, options))
             }
@@ -507,13 +629,11 @@ impl RoomTask {
         {
             c.close(close::LEFT);
         }
-        if member == self.host
-            && let Some(&next) = self.members.keys().next()
-        {
-            self.host = next;
-        }
-        if self.members.is_empty() {
-            self.closing = Some(close::CLOSED);
+        let next = self.people().next().map(|(id, _)| id);
+        match next {
+            Some(next) if member == self.host => self.host = next,
+            Some(_) => {}
+            None => self.closing = Some(close::CLOSED),
         }
         self.members_changed = true;
         self.game_changed = true;
@@ -555,6 +675,50 @@ impl RoomTask {
         Ok(())
     }
 
+    /// Puts a computer player in a free seat, or takes it away.
+    fn set_computer(&mut self, member: MemberId, seat: String, plays: bool) -> Result<(), Refusal> {
+        self.host_between_games(member)?;
+        let pack = self.pack.as_ref().ok_or(Refusal::NotNow)?;
+        if !pack.manifest.seats.iter().any(|s| s.id == seat) {
+            return Err(Refusal::NoSuchSeat);
+        }
+        let held = self
+            .members
+            .iter()
+            .find(|(_, m)| m.seat.as_ref() == Some(&seat))
+            .map(|(&id, m)| (id, m.computer()));
+        match (plays, held) {
+            (true, None) if pack.computers && self.rules => {
+                let nickname = (1..)
+                    .map(|n| match n {
+                        1 => "Computer".to_owned(),
+                        n => format!("Computer {n}"),
+                    })
+                    .find(|name| !self.nickname_taken(name))
+                    .expect("the numbers don't run out");
+                self.last_member += 1;
+                self.members.insert(
+                    self.last_member,
+                    Seat {
+                        nickname,
+                        token: None,
+                        seat: Some(seat),
+                        connection: None,
+                        sent: None,
+                    },
+                );
+            }
+            (true, None) => return Err(Refusal::NotNow),
+            (true, Some(_)) | (false, Some((_, false))) => return Err(Refusal::SeatTaken),
+            (false, Some((id, true))) => {
+                self.members.remove(&id);
+            }
+            (false, None) => {}
+        }
+        self.members_changed = true;
+        Ok(())
+    }
+
     fn set_options(
         &mut self,
         member: MemberId,
@@ -573,6 +737,10 @@ impl RoomTask {
     fn set_rules(&mut self, member: MemberId, rules: bool) -> Result<(), Refusal> {
         self.host_between_games(member)?;
         self.rules = rules;
+        if !rules {
+            // Without rules, a computer has nothing to go by.
+            self.members.retain(|_, m| !m.computer());
+        }
         self.members_changed = true;
         Ok(())
     }
@@ -603,6 +771,7 @@ impl RoomTask {
         self.options = default_options(pack.as_deref());
         self.pack = pack;
         self.stage = Stage::Lobby;
+        self.members.retain(|_, m| !m.computer());
         for m in self.members.values_mut() {
             m.seat = None;
             m.sent = None;
@@ -661,11 +830,13 @@ impl RoomTask {
             poses: HashMap::new(),
             poses_game: 1,
             turns: HashMap::new(),
+            concluded: 0,
             before,
         });
         self.stage = Stage::Playing;
         self.members_changed = true;
         self.game_changed = true;
+        self.computers_move = None;
         self.after_game_change();
         Ok(())
     }
@@ -689,6 +860,12 @@ impl RoomTask {
         let (seat, current) = self.player(member, game)?;
         // Timers that ran out come first: the game may be over.
         let advanced = current.advance(Instant::now());
+        if current.number() != game {
+            // And the next one begun, with this member in another seat.
+            self.game_changed = true;
+            self.after_game_change();
+            return Err(Refusal::StaleGame);
+        }
         let turn = match &action {
             ClientAction::Move { turn, .. } => *turn,
             _ => None,
@@ -780,8 +957,9 @@ impl RoomTask {
                 .map(|(&id, m)| Member {
                     id,
                     nickname: m.nickname.clone(),
-                    here: m.connection.is_some(),
+                    here: m.computer() || m.connection.is_some(),
                     seat: m.seat.clone(),
+                    computer: m.computer(),
                 })
                 .collect(),
             stage: self.stage,
@@ -827,6 +1005,25 @@ impl RoomTask {
 fn default_options(pack: Option<&PackSource>) -> Map<String, Value> {
     pack.and_then(|p| p.manifest.options_with_defaults(&Map::new()).ok())
         .unwrap_or_default()
+}
+
+/// Moves something to any place the pack's hints give `seat` for it, other than
+/// about its own area or hand, which gets the game nowhere. Whether anything could.
+fn move_anywhere(room: &mut Room, seat: &str, rng: &mut fastrand::Rng) -> bool {
+    let mut objects: Vec<ObjectId> = room
+        .table()
+        .objects(&Filter::default())
+        .iter()
+        .map(|o| o.id)
+        .collect();
+    rng.shuffle(&mut objects);
+    objects.into_iter().any(|object| {
+        let places = room.hints(seat, object).unwrap_or_default();
+        let moves = places.into_iter().map(|to| Action::Move { object, to });
+        let moves: Vec<Action> = moves.filter(|m| !room.cosmetic(seat, m)).collect();
+        rng.choice(moves)
+            .is_some_and(|m| matches!(room.act(seat, m), Ok(Verdict::Accepted)))
+    })
 }
 
 /// An action with this seat's aliases, in the engine's ids.

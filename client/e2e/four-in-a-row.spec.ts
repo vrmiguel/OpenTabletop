@@ -187,3 +187,51 @@ test("with the rules off nothing's at hand, and discs in the frame can be moved"
   await ana!.dragTo(disc.id, hole(5, 2));
   await expect.poll(async () => (await ana!.thing(disc.id)).location).toEqual(hole(5, 2));
 });
+
+for (const phone of [false, true]) {
+  test(`alone against the computer${phone ? ", on a phone" : ""}, to the end and again`, async ({ table }) => {
+    test.setTimeout(150_000);
+    const [ana] = await table.sitDown("Four in a Row", 1, { start: false, phone });
+    const { page } = ana!;
+    await expect(ana!.button("Start the game")).toBeDisabled();
+    // In, out, and in again.
+    await ana!.button("Add computer as Yellow").click();
+    await ana!.button("Remove Computer from Yellow").click();
+    await ana!.button("Add computer as Yellow").click();
+    await expect(ana!.button("Remove Computer from Yellow")).toBeVisible();
+    await page.getByLabel("How well the computer plays").selectOption("easy");
+    await begin(ana!);
+
+    const over = page.locator(".result");
+    const discs = async () => (await inFrame(ana!)).length;
+    for (let turn = 0; turn < 21 && !(await over.isVisible()); turn++) {
+      await expect(page.locator(".status.mine").or(over)).toBeVisible();
+      if (await over.isVisible()) break;
+      expect(await discs()).toBe(2 * turn);
+      await atHand(ana!);
+      const open = [turn % 7, 0, 1, 2, 3, 4, 5, 6];
+      const filled = await inFrame(ana!);
+      const col = open.find((c) => filled.filter((d) => "cell" in d.location && d.location.cell.col === c).length < 6)!;
+      const at = await ana!.spotAt(hole(col, 3));
+      if (phone) await page.touchscreen.tap(...at);
+      else await page.mouse.click(...at);
+      await expect.poll(discs).toBeGreaterThan(2 * turn);
+    }
+    await expect(over).toBeVisible();
+    // The computer stays for another.
+    await ana!.button("Play again").click();
+    await expect(page.locator(".status.mine")).toBeVisible();
+    expect(await discs()).toBe(0);
+  });
+}
+
+test("a game without a computer player doesn't offer one, nor does a table without rules", async ({ table }) => {
+  const [ana] = await table.sitDown("Chess", 1, { start: false });
+  await expect(ana!.page.getByRole("button", { name: /computer/i })).toHaveCount(0);
+  const [ben] = await table.sitDown("Four in a Row", 1, { start: false });
+  await ben!.button("Add computer as Yellow").click();
+  await expect(ben!.button("Remove Computer from Yellow")).toBeVisible();
+  await ben!.page.getByRole("switch").click();
+  await expect(ben!.page.getByText("Sandbox: anything can be moved anywhere")).toBeVisible();
+  await expect(ben!.page.getByRole("button", { name: /computer/i })).toHaveCount(0);
+});

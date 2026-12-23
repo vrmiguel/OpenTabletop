@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { harness } from "../../sdk/testing/harness.ts";
+import { harness, seededRandom } from "../../sdk/testing/harness.ts";
 import game from "./game.ts";
+import { best, type Holes } from "./think.ts";
 
 const fresh = () => harness(game);
 type H = ReturnType<typeof fresh>;
@@ -110,4 +111,66 @@ test("the rules panel gives the credit", () => {
   const h = harness(game);
   assert.equal(game.manifest.about, "Plays like Connect Four, a game by Howard Wexler and Ned Strongin.");
   assert.match(JSON.stringify(h.ui("red")), /Howard Wexler/);
+});
+
+/** A frame drawn from the top row down: `x` for the computer's discs, `o` for its opponent's. */
+const drawn = (...rows: string[]): Holes =>
+  Array.from({ length: 7 }, (_, col) =>
+    Array.from({ length: 6 }, (_, row) => ({ x: 1, o: -1 })[rows[rows.length - 1 - row]?.[col] ?? "."] ?? 0) as (1 | -1 | 0)[],
+  );
+
+test("the computer takes a win, and otherwise stops one", () => {
+  for (const ahead of [2, 4, 42]) {
+    const look = (...rows: string[]) => best(drawn(...rows), ahead, 6_000);
+    assert.deepEqual(look("ooo....", "xxx...."), [3], "wins rather than stops the other's three");
+    assert.deepEqual(look("x......", "x......", "ooo...x"), [3], "stops three along");
+    assert.deepEqual(look("..o....", "..o....", "x.o...x"), [2], "stops three up");
+  }
+});
+
+test("the computer sees a trap coming: two in the open are stopped before they're three", () => {
+  const cols = best(drawn("..oo..."), 4, 6_000);
+  assert.ok(cols.every((c) => c === 1 || c === 4), `${cols}`);
+});
+
+test("the computer thinks no longer than it may, and still answers", () => {
+  const cols = best(drawn(), 42, 1);
+  assert.ok(cols.length > 0);
+});
+
+/** Plays a whole game: the computer in these seats, discs dropped anywhere from the other. Who won. */
+function match(seed: number, level: "easy" | "medium" | "hard", computers: readonly Seat[]): Seat | null {
+  const h = harness(game, { seed, options: { level } });
+  const rnd = seededRandom(seed);
+  while (!h.result) {
+    const seat = h.state.turn;
+    if (!computers.includes(seat)) {
+      const disc = spare(h, seat);
+      assert.ok(h.move(seat, disc, rnd.pick(h.hints(seat, disc))).ok);
+    } else {
+      const move = h.bot(seat);
+      assert.ok(move?.kind === "move");
+      assert.ok(h.move(seat, move.object, move.to).ok);
+    }
+  }
+  return (h.result.winners[0] as Seat | undefined) ?? null;
+}
+
+test("the computer nearly always beats someone who drops discs anywhere, on either side", () => {
+  let won = 0;
+  for (let seed = 1; seed <= 10; seed++) {
+    if (match(seed, "medium", ["red"]) === "red") won++;
+    if (match(seed, "medium", ["yellow"]) === "yellow") won++;
+  }
+  assert.ok(won >= 19, `won ${won} of 20`);
+});
+
+test("the computer plays to the end against itself at every level", () => {
+  for (const level of ["easy", "medium", "hard"] as const) match(1, level, ["red", "yellow"]);
+});
+
+test("the computer has nothing to do once the game is over", () => {
+  const h = harness(game);
+  play(h, [0, 0, 1, 1, 2, 2, 3]);
+  assert.equal(h.bot("yellow"), null);
 });

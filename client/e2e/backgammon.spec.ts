@@ -11,7 +11,8 @@ async function opening(players: readonly Player[]): Promise<Player> {
         for (const p of players) {
           if (/^Move /.test((await p.status.textContent()) ?? "")) return true;
           const roll = p.button("Roll");
-          if (await roll.isVisible()) await roll.click();
+          // It may go before it's clicked, when the other's dice land: then look again.
+          if (await roll.isVisible()) await roll.click({ timeout: 1000 }).catch(() => {});
         }
         return false;
       },

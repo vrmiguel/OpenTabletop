@@ -60,7 +60,7 @@ var pack = (() => {
       { id: "p4", name: "Player 4", color: "#a26", side: 270 }
     ],
     minPlayers: 1,
-    assets: {},
+    assets: { cover: { kind: "image", path: "cover.webp" } },
     prototypes: {
       die: { appearance: { shape: "die", sides: 6, size: 2, color: "#fff" } }
     },

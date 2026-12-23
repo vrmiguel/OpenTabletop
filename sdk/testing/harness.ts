@@ -26,6 +26,7 @@ import type {
   Panel,
   PileView,
   PlayerIntent,
+  BotMove,
   Random,
   ReadonlyTable,
   SeenObject,
@@ -49,8 +50,8 @@ export interface SeededRandom extends Random {
   used: boolean;
 }
 
-/** What random numbers are for: each has a stream of its own. The engine has the first two. */
-export const STREAM = { game: 0, aliases: 1, physics: 2 } as const;
+/** What random numbers are for: each has a stream of its own. The engine has all but the physics'. */
+export const STREAM = { game: 0, aliases: 1, physics: 2, bots: 3 } as const;
 
 /**
  * ChaCha20, number for number the same as the engine's, so a seed plays the same
@@ -449,6 +450,7 @@ export function harness<const M extends Manifest, S extends JsonObject>(game: Ga
   // Where dice land when nothing is rigged. On the server, physics decides; it
   // never draws from the game's generator, so neither does this.
   const physics = seededRandom(opts.seed ?? 1, STREAM.physics);
+  const botRandom = seededRandom(opts.seed ?? 1, STREAM.bots);
   const autoDice = (opts.dice ?? "auto") === "auto";
 
   // The table's options, checked against their choices.
@@ -781,6 +783,8 @@ export function harness<const M extends Manifest, S extends JsonObject>(game: Ga
       if (result.next.rotateSeats) {
         const order = seats.map((s) => players[s]);
         players = Object.fromEntries(seats.map((s, i) => [s, order[(i + seats.length - 1) % seats.length]!])) as Record<Seat, string>;
+        // What a player was told in private goes with them.
+        for (const line of log) line.to = line.to && line.to.map((s) => seats[(seats.indexOf(s) + 1) % seats.length]!);
       }
       startGame();
     }
@@ -916,6 +920,11 @@ export function harness<const M extends Manifest, S extends JsonObject>(game: Ga
     },
     hints(seat: Seat, object: ObjectId) {
       return rules?.hints?.(seat, object, viewCtx(seat)) ?? [];
+    },
+    /** What a computer player in `seat` would do now; null if it waits, isn't active or the pack has none. */
+    bot(seat: Seat): BotMove<N> | null {
+      if (result || !active.includes(seat)) return null;
+      return rules?.bot?.(seat, { ...viewCtx(seat), random: botRandom }) ?? null;
     },
     /** The id `seat` knows `object` by right now. */
     aliasOf(seat: Seat | null, object: ObjectId) {

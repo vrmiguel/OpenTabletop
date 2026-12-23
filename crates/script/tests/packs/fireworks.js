@@ -86,7 +86,7 @@ var pack = (() => {
     assets: {
       faces: { kind: "cardSheet", path: "cards.svg", cols: 5, rows: 5, back: "back" },
       back: { kind: "image", path: "back.svg" },
-      cover: { kind: "image", path: "cover.svg" },
+      cover: { kind: "image", path: "cover.webp" },
       clue: { kind: "image", path: "clue.svg" },
       fuse: { kind: "image", path: "fuse.svg" }
     },

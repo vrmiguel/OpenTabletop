@@ -77,7 +77,7 @@ const manifest = defineManifest({
     { id: "black", name: "Black", color: "#222", side: 180 },
   ],
   assets: {
-    cover: image("cover.svg"),
+    cover: image("cover.webp"),
     "white-queen": image("white-queen.svg"),
     "white-beetle": image("white-beetle.svg"),
     "white-spider": image("white-spider.svg"),

@@ -113,7 +113,7 @@ var pack = (() => {
     // Room round the board, for the camera to show all of it on a phone and between the panels.
     table: { size: [82, 82] },
     assets: {
-      cover: image("cover.svg"),
+      cover: image("cover.webp"),
       board: image("board.svg"),
       ...perSeat("pawn", (s) => model(`${s}-pawn.glb`)),
       ...perSeat("pawn-lit", (s) => model(`${s}-pawn-lit.glb`))

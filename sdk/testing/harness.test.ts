@@ -39,7 +39,7 @@ const manifest = defineManifest({
 });
 
 /** What the probe's rules do with the next intent. */
-type Mode = "allow" | "provisional" | "reject-after-perform" | "throw" | "random" | "end" | "no-perform";
+type Mode = "allow" | "provisional" | "reject-after-perform" | "throw" | "random" | "end" | "next" | "no-perform";
 
 type State = {
   mode: Mode;
@@ -117,6 +117,8 @@ const game = defineGame(manifest, {
       case "end":
         ctx.provisional();
         return ctx.end({ winners: [intent.seat], reason: "done" });
+      case "next":
+        return ctx.end({ winners: [intent.seat], reason: "next", next: { carry: null, rotateSeats: true } });
     }
   },
 
@@ -395,6 +397,16 @@ test("view hooks see a seat's view: hidden faces have no proto and don't match f
   assert.equal(h.status(null), "null sees 0 x, 2 hidden in the deck");
   const theirs = h.view("a").find((o) => "zone" in o.location && o.location.zone === "hand-b")!;
   assert.equal(theirs.proto, null);
+});
+
+test("when a match rotates its seats, what a player was told in private goes with them", () => {
+  const h = harness(game, { players: ["ana", "ben"] });
+  h.press("a", "secret");
+  h.edit((s) => (s.mode = "next"));
+  h.move("a", token(h), { zone: "table" });
+  assert.equal(h.match.game, 2);
+  assert.deepEqual(h.players, { a: "ben", b: "ana" });
+  assert.deepEqual([h.logFor("a"), h.logFor("b")], [[], ["only for you"]]);
 });
 
 test("private log lines reach only their seats", () => {

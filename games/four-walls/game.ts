@@ -87,7 +87,7 @@ const manifest = defineManifest({
   ],
   minPlayers: 2,
   assets: {
-    cover: image("cover.svg"),
+    cover: image("cover.webp"),
     board: image("board.svg"),
     ...perSeat("square", (s) => image(`${s}-square.svg`)),
     ...perSeat("round", (s) => image(`${s}-round.svg`)),

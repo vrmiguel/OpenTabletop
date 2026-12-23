@@ -1,7 +1,7 @@
 //! Replays games recorded against the TypeScript harness (`npm run fixtures`,
 //! see scripts/replays.ts) on the engine, with each pack's bundle running in
 //! QuickJS. After every step every viewer must be shown what the harness showed:
-//! verdicts, hints, state, turn, result, match, take-backs, status lines and
+//! verdicts, hints, computer players' choices, state, turn, result, match, take-backs, status lines and
 //! panels; at the end, each viewer's objects (aliases included) and log.
 
 use std::collections::BTreeMap;
@@ -35,6 +35,7 @@ struct Step {
     what: Do,
     verdict: Option<Value>,
     hints: Option<Vec<Location>>,
+    bot: Option<Action>,
     seen: Map<String, Value>,
 }
 
@@ -186,6 +187,12 @@ impl Player {
             let hints = self.time("hints", |r| r.hints(&seat, object)).unwrap();
             if *want != hints {
                 self.fail(&at, "hints", want, hints);
+            }
+        }
+        if let Do::Act { seat, .. } = &step.what {
+            let bot = self.time("bot", |r| r.bot(seat)).unwrap();
+            if step.bot != bot {
+                self.fail(&at, "the computer's choice", &step.bot, bot);
             }
         }
         let verdict = match step.what {

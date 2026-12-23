@@ -146,6 +146,10 @@ pub enum ClientMessage {
     /// Take a seat, or with `null`, get up and watch. Between games anyone may
     /// sit anywhere free; during one, only in a seat its player left.
     Sit { id: u32, seat: Option<String> },
+    /// Put a computer player in a free seat, or take the one in it away. Host
+    /// only, between games, for a game that has them ([`ServerMessage::Game`]),
+    /// played by its rules: turning the rules off sends them away.
+    SetComputer { id: u32, seat: String, plays: bool },
     /// Choose the game's options. Host only, between games.
     SetOptions {
         id: u32,
@@ -229,6 +233,8 @@ pub enum ServerMessage {
         /// Where the pack's assets are, by name: the ones the server has.
         /// Anything whose asset isn't here, the client draws itself.
         assets: BTreeMap<String, String>,
+        /// Whether the computer can play it: see [`ClientMessage::SetComputer`].
+        computers: bool,
     },
     /// Who is in the room and where they sit. After the game, and after every
     /// change.
@@ -361,9 +367,11 @@ pub struct LogChange {
 pub struct Member {
     pub id: MemberId,
     pub nickname: String,
-    /// Connected now.
+    /// Connected now, as a computer always is.
     pub here: bool,
     pub seat: Option<String>,
+    /// The server plays this seat.
+    pub computer: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

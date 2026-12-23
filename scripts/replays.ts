@@ -4,7 +4,7 @@
 // and must see the same things. So a replay checks the engine, the script host
 // and the harness against each other, on the real packs.
 
-import type { Location, ObjectId, Panel, Verdict } from "../sdk/src/index.ts";
+import type { BotMove, Location, ObjectId, Panel, Verdict } from "../sdk/src/index.ts";
 import { buttonsIn } from "../sdk/src/index.ts";
 import { harness, seededRandom } from "../sdk/testing/harness.ts";
 import { packs, type PackName } from "./packs.ts";
@@ -73,10 +73,11 @@ export interface Replay {
   start: Seen;
   /**
    * After each step: its verdict, for a move the hints its seat was shown for
-   * the object first, and whatever is seen that changed since the step before
+   * the object first, what a computer player in that seat would have done instead
+   * (for a pack that has one), and whatever is seen that changed since the step before
    * (per viewer, for the maps). What isn't there is as it was.
    */
-  steps: { do: Do; verdict?: Verdict; hints?: Location[]; seen: Partial<Seen> }[];
+  steps: { do: Do; verdict?: Verdict; hints?: Location[]; bot?: BotMove; seen: Partial<Seen> }[];
   /** At the end: each viewer's objects (aliases and all) and log. */
   views: Record<string, unknown[]>;
   logs: Record<string, string[]>;
@@ -129,8 +130,9 @@ export function record(s: Scenario): Replay {
 
   const act = (seat: string, action: Record<string, unknown>, hints?: Location[]) => {
     const intent = action.kind === "move" ? { ...action, seat, from: { free: [0, 0, 0] } } : { ...action, seat };
+    const bot = h.bot(seat as never) as BotMove | null;
     const verdict = h.act(intent as never);
-    steps.push({ do: { act: { seat, action } }, verdict, ...(hints ? { hints: clone(hints) } : {}), seen: changed() });
+    steps.push({ do: { act: { seat, action } }, verdict, ...(hints ? { hints: clone(hints) } : {}), ...(bot ? { bot: clone(bot) } : {}), seen: changed() });
   };
 
   for (let n = 0; n < s.steps; n++) {

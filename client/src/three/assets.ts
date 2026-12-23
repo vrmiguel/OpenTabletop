@@ -32,6 +32,11 @@ export class Assets {
   /** How many assets have come in: what's drawn depends on it. */
   version = 0;
 
+  /** Whether any that was asked for hasn't come in, or failed to, yet. */
+  get loading(): boolean {
+    return [...this.#images.values(), ...this.#models.values()].some((l) => !l.done);
+  }
+
   /** An image asset, as a texture, once it's in. */
   image(name: string): THREE.Texture | null {
     const known = this.#images.get(name);

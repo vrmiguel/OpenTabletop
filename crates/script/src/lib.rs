@@ -13,9 +13,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use opentabletop_engine::{
-    Cell as GridCell, Draft, Filter, GameResult, HandleCtx, HookError, Info, Intent, Location,
-    Manifest, ManifestError, ObjectId, OwnedView, Panel, Rules, SetupCtx, SpawnOptions, TableView,
-    ViewCtx, manifest::Zone,
+    Action, Cell as GridCell, Draft, Filter, GameResult, HandleCtx, HookError, Info, Intent,
+    Location, Manifest, ManifestError, ObjectId, OwnedView, Panel, Rng, Rules, SetupCtx,
+    SpawnOptions, TableView, ViewCtx, manifest::Zone,
 };
 use rquickjs::context::EvalOptions;
 use rquickjs::{Context, Ctx, Exception, Function, Runtime};
@@ -36,6 +36,9 @@ pub struct Limits {
     pub hook: Duration,
     /// `hints`, `status` and `ui`, which run for every seat after every change.
     pub view: Duration,
+    /// `bot`: every move of a computer player may take this long, and other
+    /// rooms wait meanwhile.
+    pub bot: Duration,
 }
 
 impl Default for Limits {
@@ -45,6 +48,7 @@ impl Default for Limits {
             load: Duration::from_secs(2),
             hook: Duration::from_millis(500),
             view: Duration::from_millis(250),
+            bot: Duration::from_millis(150),
         }
     }
 }
@@ -64,6 +68,8 @@ pub struct Pack {
     /// The manifest as the pack wrote it, for clients.
     pub manifest_json: Arc<Value>,
     pub rules: Option<ScriptRules>,
+    /// Whether the computer can play it.
+    pub bots: bool,
 }
 
 impl Pack {
@@ -73,6 +79,7 @@ impl Pack {
         let host = Host::new(limits).map_err(|e| LoadError::Script(e.to_string()))?;
         let init = host.load(source)?;
         let manifest = Arc::new(Manifest::from_value(init.manifest.clone())?);
+        let bots = init.hooks.bot;
         let rules = init.hooks.rules.then(|| ScriptRules {
             host,
             has: init.hooks,
@@ -81,6 +88,7 @@ impl Pack {
             manifest,
             manifest_json: Arc::new(init.manifest),
             rules,
+            bots,
         })
     }
 }
@@ -92,6 +100,7 @@ struct Hooks {
     hints: bool,
     status: bool,
     ui: bool,
+    bot: bool,
 }
 
 #[derive(Deserialize)]
@@ -105,6 +114,8 @@ enum Lent {
     Nothing,
     Draft(Box<Draft>),
     View(OwnedView),
+    /// One seat's view, and the computer players' numbers.
+    Bot(OwnedView, Box<Rng>),
 }
 
 /// Shared between the host's Rust side and the closures QuickJS calls.
@@ -346,6 +357,9 @@ impl Shared {
                 if min > max {
                     return Err(format!("random.int: {min} is more than {max}"));
                 }
+                if let Lent::Bot(_, random) = &mut *self.lent.borrow_mut() {
+                    return to_json(random.int(min, max));
+                }
                 self.write(|d| Ok(to_json(d.random().int(min, max))))
             }
             "setActive" => {
@@ -396,7 +410,7 @@ impl Shared {
     ) -> Result<Value, String> {
         match &*self.lent.borrow() {
             Lent::Draft(d) => f(d.table()),
-            Lent::View(v) => f(v.view()),
+            Lent::View(v) | Lent::Bot(v, _) => f(v.view()),
             Lent::Nothing => Err("the table can only be read during a hook".into()),
         }
     }
@@ -420,6 +434,18 @@ fn info_json(info: &Info<'_>) -> Value {
         "options": info.options,
         "match": {"game": info.game, "carry": info.carry, "history": info.history},
         "now": info.now,
+    })
+}
+
+/// What the hooks that see one seat's view are called with.
+fn view_json(seat: Option<&str>, object: Option<ObjectId>, ctx: &ViewCtx<'_>) -> Value {
+    json!({
+        "info": info_json(&ctx.info),
+        "seat": seat,
+        "object": object,
+        "state": ctx.state,
+        "active": ctx.active,
+        "result": ctx.result,
     })
 }
 
@@ -460,14 +486,7 @@ impl ScriptRules {
         object: Option<ObjectId>,
         ctx: &ViewCtx<'_>,
     ) -> Result<T, HookError> {
-        let payload = json!({
-            "info": info_json(&ctx.info),
-            "seat": seat,
-            "object": object,
-            "state": ctx.state,
-            "active": ctx.active,
-            "result": ctx.result,
-        });
+        let payload = view_json(seat, object, ctx);
         let lent = Lent::View(ctx.table.to_owned_view());
         let (_, out) = self.host.call(hook, payload, lent, self.host.limits.view);
         self.host.flush_debug(&ctx.info);
@@ -516,5 +535,24 @@ impl Rules for ScriptRules {
             true => self.view("ui", seat, None, ctx),
             false => Ok(Vec::new()),
         }
+    }
+
+    fn bot(
+        &self,
+        seat: &str,
+        random: &mut Rng,
+        ctx: &ViewCtx<'_>,
+    ) -> Result<Option<Action>, HookError> {
+        if !self.has.bot {
+            return Ok(None);
+        }
+        let payload = view_json(Some(seat), None, ctx);
+        let lent = Lent::Bot(ctx.table.to_owned_view(), Box::new(random.clone()));
+        let (lent, out) = self.host.call("bot", payload, lent, self.host.limits.bot);
+        if let Lent::Bot(_, used) = lent {
+            *random = *used;
+        }
+        self.host.flush_debug(&ctx.info);
+        out
     }
 }

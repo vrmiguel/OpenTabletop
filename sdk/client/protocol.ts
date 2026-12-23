@@ -35,7 +35,7 @@ turn?: number, } | { "kind": "flip", object: string, } | { "kind": "roll", dice:
  * with the same `id`: [`ServerMessage::Accepted`], [`ServerMessage::Refused`],
  * [`ServerMessage::Hints`] or [`ServerMessage::Pong`].
  */
-export type ClientMessage = { "type": "hello", code: string, token: Token, } | { "type": "sit", id: number, seat: string | null, } | { "type": "set_options", id: number, options: Record<string, OptionValue>, } | { "type": "set_rules", id: number, rules: boolean, } | { "type": "start", id: number, } | { "type": "choose_game", id: number, pack: string | null, } | { "type": "end_game", id: number, } | { "type": "act", id: number, 
+export type ClientMessage = { "type": "hello", code: string, token: Token, } | { "type": "sit", id: number, seat: string | null, } | { "type": "set_computer", id: number, seat: string, plays: boolean, } | { "type": "set_options", id: number, options: Record<string, OptionValue>, } | { "type": "set_rules", id: number, rules: boolean, } | { "type": "start", id: number, } | { "type": "choose_game", id: number, pack: string | null, } | { "type": "end_game", id: number, } | { "type": "act", id: number, 
 /**
  * The game this is for, from [`ServerMessage::Update`].
  */
@@ -90,9 +90,13 @@ export type LogChange = { keep: number, add: Array<string>, };
 
 export type Member = { id: number, nickname: string, 
 /**
- * Connected now.
+ * Connected now, as a computer always is.
  */
-here: boolean, seat: string | null, };
+here: boolean, seat: string | null, 
+/**
+ * The server plays this seat.
+ */
+computer: boolean, };
 
 /**
  * Opens a room for a game, with its first member, who is its host.
@@ -194,7 +198,11 @@ manifest: Manifest | null,
  * Where the pack's assets are, by name: the ones the server has.
  * Anything whose asset isn't here, the client draws itself.
  */
-assets: { [key in string]: string }, } | { "type": "room", 
+assets: { [key in string]: string }, 
+/**
+ * Whether the computer can play it: see [`ClientMessage::SetComputer`].
+ */
+computers: boolean, } | { "type": "room", 
 /**
  * Who may choose options and start.
  */

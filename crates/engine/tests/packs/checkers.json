@@ -18,6 +18,10 @@
     }
   ],
   "assets": {
+    "cover": {
+      "kind": "image",
+      "path": "cover.webp"
+    },
     "board": {
       "kind": "image",
       "path": "board.svg"

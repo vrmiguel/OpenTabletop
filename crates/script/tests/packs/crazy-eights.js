@@ -67,6 +67,7 @@ var pack = (() => {
     ],
     minPlayers: 2,
     assets: {
+      cover: { kind: "image", path: "cover.webp" },
       faces: { kind: "cardSheet", path: "cards.svg", cols: 13, rows: 4, back: "back" },
       back: { kind: "image", path: "back.svg" }
     },

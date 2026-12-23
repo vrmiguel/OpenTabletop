@@ -73,7 +73,7 @@ var pack = (() => {
       target: { label: "Play to", choices: [50, 100, 150], default: 100 }
     },
     assets: {
-      cover: { kind: "image", path: "cover.svg" },
+      cover: { kind: "image", path: "cover.webp" },
       faces: { kind: "cardSheet", path: "tiles.svg", cols: 7, rows: 4, back: "back" },
       back: { kind: "image", path: "back.svg" }
     },

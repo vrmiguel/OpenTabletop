@@ -30,7 +30,12 @@
     }
   ],
   "minPlayers": 1,
-  "assets": {},
+  "assets": {
+    "cover": {
+      "kind": "image",
+      "path": "cover.webp"
+    }
+  },
   "prototypes": {
     "die": {
       "appearance": {

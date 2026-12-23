@@ -378,7 +378,7 @@
     .game :global(.cover) {
       height: 96px;
     }
-    .game :global(.cover > *) {
+    .game :global(.cover > :not(.picture)) {
       scale: 0.66;
     }
     .about {

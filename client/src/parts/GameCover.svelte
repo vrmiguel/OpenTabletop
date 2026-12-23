@@ -1,6 +1,7 @@
 <script lang="ts">
-  // A game's box art: its own `cover` image if it has one; else, from its own
-  // art, a fan of its cards, its board on the table, or, with no art, dice.
+  // A game's box art: its own `cover` image if it has one, a picture of the table
+  // (`npm run covers`) or a drawing to lay on it; else, from its own art, a fan of
+  // its cards, its board on the table, or, with no art, dice.
   import type { PackInfo } from "../lib/protocol";
 
   let { pack }: { pack: PackInfo } = $props();
@@ -24,6 +25,8 @@
 
   /** A picture the pack made for the purpose. */
   const cover = $derived(pack.assets.cover?.kind === "image" ? (pack.assetUrls.cover ?? null) : null);
+  /** Whether that's a drawing, to lay on the cloth: a picture has its own, and fills the frame. */
+  const drawn = $derived(pack.assets.cover?.path.toLowerCase().endsWith(".svg") ?? false);
 
   const board = $derived.by(() => {
     for (const [name, asset] of Object.entries(pack.assets)) {
@@ -59,7 +62,7 @@
 
 <div class="cover" aria-hidden="true">
   {#if cover}
-    <img class="own" src={cover} alt="" loading="lazy" />
+    <img class="own" class:drawn class:picture={!drawn} src={cover} alt="" loading="lazy" />
   {:else if sheet}
     <div class="fan">
       {#if sheet.back}
@@ -106,11 +109,17 @@
     inset: 0;
     width: 100%;
     height: 100%;
-    object-fit: contain;
-    padding: 8px;
+    object-fit: cover;
     transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
+  .own.drawn {
+    object-fit: contain;
+    padding: 8px;
+  }
   :global(.game:hover) .own {
+    transform: scale(1.06);
+  }
+  :global(.game:hover) .own.drawn {
     transform: scale(1.06) rotate(-2deg);
   }
 

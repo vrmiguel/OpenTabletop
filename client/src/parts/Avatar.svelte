@@ -1,5 +1,6 @@
 <script lang="ts">
   // Someone's initial on a chip: their seat's colour, or a colour of their own.
+  // A computer player has a little screen instead.
   import { isDark } from "../three/paint";
 
   let {
@@ -7,7 +8,8 @@
     color = null,
     size = 32,
     away = false,
-  }: { name: string; color?: string | null; size?: number; away?: boolean } = $props();
+    computer = false,
+  }: { name: string; color?: string | null; size?: number; away?: boolean; computer?: boolean } = $props();
 
   const OWN = ["#8a5a44", "#4f6d8f", "#7a6a9a", "#5c8a6c", "#a0763a", "#8f4f6a", "#3f7d7d"];
   const own = $derived(OWN[[...name].reduce((sum, c) => sum + c.charCodeAt(0), 0) % OWN.length]!);
@@ -24,7 +26,11 @@
   style:--size="{size}px"
   title={away ? `${name} (away)` : name}
 >
-  {initial}
+  {#if computer}
+    <svg width="58%" height="58%" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M9 20h6M12 16v4" /></svg>
+  {:else}
+    {initial}
+  {/if}
 </span>
 
 <style>

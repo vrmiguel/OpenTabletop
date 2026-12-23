@@ -1,4 +1,4 @@
-import { type Player, type Thing, expect, test } from "./table";
+import { type Player, type Thing, begin, expect, test } from "./table";
 
 const cell = (col: number, row: number) => ({ zone: "board", cell: { col, row } });
 const at = (things: Thing[], col: number, row: number) =>
@@ -87,4 +87,30 @@ test("the camera sits behind each player's own pieces", async ({ table }) => {
   const height = async (p: Player, row: number) => (await pieceOn(p, 0, row)).at[1];
   expect(await height(white!, 0)).toBeGreaterThan(await height(white!, 7));
   expect(await height(black!, 7)).toBeGreaterThan(await height(black!, 0));
+});
+
+test("in a series, the players swap colours and the board turns round for each", async ({ table }) => {
+  const [ana, ben] = await table.sitDown("Chess", 2, { start: false });
+  await ana!.page.getByLabel("Games, swapping colours").selectOption("2");
+  await begin(ana!);
+  await expect(ana!.status).toHaveText("Your move");
+  /** Whether White's side of the board is the one nearest this player. */
+  const whiteNear = async (p: Player) => (await p.spotAt(cell(4, 0)))[1] > (await p.spotAt(cell(4, 7)))[1];
+  await ana!.settle();
+  expect([await whiteNear(ana!), await whiteNear(ben!)]).toEqual([true, false]);
+
+  await ben!.button("Resign").click();
+  await expect(ben!.status).toHaveText("Your move");
+  await expect(ana!.status).toHaveText("White to move");
+  await ana!.settle();
+  await ben!.settle();
+  await expect.poll(async () => [await whiteNear(ana!), await whiteNear(ben!)]).toEqual([false, true]);
+  const pawn = await pieceOn(ben!, 4, 1);
+  await ben!.dragTo(pawn.id, cell(4, 3));
+  await expect(ana!.status).toHaveText("Your move");
+
+  // Ana has won both.
+  await ben!.button("Resign").click();
+  await expect(ana!.page.locator(".result")).toContainText("wins the series");
+  await expect(ana!.page.locator(".result")).toContainText(/ 0, .* 2\./);
 });

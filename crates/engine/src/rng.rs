@@ -44,6 +44,9 @@ pub enum Stream {
     Game = 0,
     /// The ids clients are given.
     Aliases = 1,
+    // 2 is the harness's stand-in for the physics.
+    /// What computer players draw while they choose a move.
+    Bots = 3,
 }
 
 /// ChaCha20, number for number the same as the TypeScript harness's, so a seed

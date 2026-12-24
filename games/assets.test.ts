@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
+import arcana from "./arcana/game.ts";
+import { FACES, SCANS } from "./arcana/art/scans.ts";
 import { art } from "../scripts/art.ts";
 import { assetPaths, assetsOf, bundles, packNames } from "../scripts/packs.ts";
 
@@ -56,4 +58,24 @@ test("Ludo's pawns are zizi3d models in metres, standing on their base, two of t
       assert.ok(bounds.max[1] * shown > 3 && bounds.max[1] * shown < 5, `${color} ${kind}: 3 to 5 cm tall`);
     }
   }
+});
+
+test("Arcana's sheet has each card where the game looks for it, in whole cells (npm run tarot)", () => {
+  const { assets, prototypes } = arcana.manifest;
+  assert.equal(FACES.length, assets.faces.count);
+  FACES.forEach(({ suit, rank }, i) => {
+    const name = (suit ? `${suit}_${rank}` : rank) as keyof typeof prototypes;
+    const { appearance } = prototypes[name];
+    assert.equal("index" in appearance && appearance.index, i, name);
+  });
+  const known = JSON.parse(readFileSync(new URL("arcana/art/scans.json", import.meta.url), "utf8"));
+  assert.deepEqual(Object.keys(known).sort(), [...SCANS].sort());
+
+  // An extended WebP's header has its size, less one, in three bytes each.
+  const file = readFileSync(new URL(`arcana/assets/${assets.faces.path}`, import.meta.url));
+  assert.equal(file.toString("latin1", 8, 16), "WEBPVP8X");
+  const [width, height] = [file.readUIntLE(24, 3) + 1, file.readUIntLE(27, 3) + 1];
+  assert.equal(width % assets.faces.cols, 0);
+  assert.equal(height % assets.faces.rows, 0);
+  assert.ok(width <= 4096 && height <= 4096, "as large as every phone's textures go");
 });

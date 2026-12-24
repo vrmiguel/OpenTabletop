@@ -91,8 +91,8 @@ const manifest = defineManifest({
     stacking: { label: "Draw stacking", choices: ["off", "on"], default: "off" },
   },
   assets: {
-    faces: { kind: "cardSheet", path: "cards.svg", cols: 9, rows: 6, count: 54, back: "back" },
-    back: { kind: "image", path: "back.svg" },
+    faces: { kind: "cardSheet", path: "cards.webp", cols: 9, rows: 6, count: 54, back: "back" },
+    back: { kind: "image", path: "back.webp" },
     cover: { kind: "image", path: "cover.webp" },
   },
   prototypes: {

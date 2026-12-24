@@ -9,6 +9,7 @@
     "fixtures": "node scripts/write-fixtures.ts",
     "art": "node scripts/write-art.ts",
     "pieces": "node scripts/write-pieces.ts",
+    "tarot": "node games/arcana/art/write.ts",
     "covers": "npm --prefix client run covers --"
   },
   "devDependencies": {

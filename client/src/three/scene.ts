@@ -16,7 +16,7 @@
 
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { type Screen, framing, screenOf } from "../lib/camera";
+import { FARTHEST, type Screen, framing, nearest, screenOf } from "../lib/camera";
 import { nextToDrop } from "../lib/drop";
 import { DOUBLE_TAP_MS, Gestures, type PointerInput, around, turned } from "../lib/gestures";
 import { countAt, dropOn, inColumn, isMove, sameLocation, sameZone, snapTurn, turnOf } from "../lib/hints";
@@ -186,7 +186,7 @@ export class TableScene {
     this.#controls.enableDamping = true;
     this.#controls.maxPolarAngle = Math.PI * 0.45;
     this.#controls.minDistance = 20;
-    this.#controls.maxDistance = 400;
+    this.#controls.maxDistance = FARTHEST;
 
     this.#scene.background = new THREE.Color("#0d2619");
     this.#scene.add(this.#things, this.#markers);
@@ -466,6 +466,8 @@ export class TableScene {
       root.quaternion.slerp(quaternion(target, this.#isCard(item.object)), k);
     }
     this.#controls.update();
+    this.#camera.near = nearest(this.#camera.position.length(), this.#layout);
+    this.#camera.updateProjectionMatrix();
     this.#renderer.render(this.#scene, this.#camera);
   }
 

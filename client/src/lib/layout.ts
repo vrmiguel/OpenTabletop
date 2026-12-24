@@ -230,6 +230,11 @@ export class Layout {
     return this.reach + this.card[1] / 2 + 3;
   }
 
+  /** How far the cloth goes from the middle of the table to each side. */
+  get edge(): number {
+    return this.handDistance + this.card[1] + 6;
+  }
+
   /** The height of the table at a point: a board's top, or 0. */
   floor(x: number, z: number): number {
     let top = 0;

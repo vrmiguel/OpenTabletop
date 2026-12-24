@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { framing, screenOf } from "./camera.ts";
+import { FARTHEST, framing, nearest, screenOf } from "./camera.ts";
 import { Layout, toward } from "./layout.ts";
 import type { Manifest } from "./protocol";
 
@@ -79,5 +79,20 @@ test("what hangs over a grid it falls into is on the screen, and so is what's in
     // A disc's top edge, hanging over the frame at z = -4; the discs' areas reach z = 18.
     assert.ok(up(37 + 2.2, -4) < 0.9, `${width}x${height}: hangs at ${up(39.2, -4)}`);
     assert.ok(up(0, 18) > -1, `${width}x${height}: the front at ${up(0, 18)}`);
+  }
+});
+
+test("however far the camera goes, cards on each other are told apart, and nothing on the table is too near to be drawn", () => {
+  for (const pack of ["arcana", "dominoes", "chess", "hexbugs"]) {
+    const table = layout(pack);
+    for (let distance = 1; distance <= FARTHEST; distance++) {
+      const near = nearest(distance, table);
+      const corner = table.edge * Math.SQRT2;
+      assert.ok(near === 1 || near < distance - corner, `${pack} at ${distance}: drawn from ${near}`);
+      // The step between depths at the far corner, in cm: a depth buffer has 24 bits.
+      const step = (distance + corner) ** 2 / near / 2 ** 24;
+      // Cards in a hand are 0.006 apart: see things.ts.
+      assert.ok(step < 0.003, `${pack} at ${distance}: ${step} cm`);
+    }
   }
 });

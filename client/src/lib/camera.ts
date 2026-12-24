@@ -17,6 +17,21 @@ export function screenOf(width: number, height: number): Screen {
   return height < 520 ? "short" : "usual";
 }
 
+/** How far the camera may go from what it looks at. */
+export const FARTHEST = 400;
+
+/**
+ * How near the camera something may be and still be drawn, with the camera this
+ * far from the middle of the table: halfway to the table, or 1 cm among the things
+ * on it. The farther this is, the finer the depth buffer tells apart what's behind
+ * it. If it stayed at 1, then from afar cards lying on each other would flicker
+ * through one another.
+ */
+export function nearest(distance: number, layout: Layout): number {
+  const corner = layout.edge * Math.SQRT2;
+  return Math.max(1, (distance - corner) / 2);
+}
+
 export interface Framing {
   /** Where the camera is. */
   position: [number, number, number];

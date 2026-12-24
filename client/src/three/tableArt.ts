@@ -44,7 +44,7 @@ export function shineFrom(sun: THREE.DirectionalLight, layout: Layout, side: num
 /** The cloth, and every zone drawn on it. */
 export function drawTable(scene: THREE.Scene, layout: Layout): TableArt {
   const manifest = layout.manifest;
-  const size = (layout.handDistance + layout.card[1] + 6) * 2;
+  const size = layout.edge * 2;
   const cloth = felt(size);
   const art: TableArt = { labels: [], marks: [], ownCells: [], dispose: () => cloth.dispose() };
   const table = new THREE.Mesh(new THREE.BoxGeometry(size, 2, size), cloth);

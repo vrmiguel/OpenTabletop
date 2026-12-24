@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buttonsIn, defineGame } from "../../sdk/src/index.ts";
-import { harness } from "../../sdk/testing/harness.ts";
+import { harness, seededRandom } from "../../sdk/testing/harness.ts";
 import arcana from "./game.ts";
 
 type Seat = "p1" | "p2" | "p3" | "p4";
@@ -331,4 +331,127 @@ test("winning on a Wild ends immediately without opening the suit modal and scor
   assert.deepEqual(h.result?.winners, ["p1"]);
   // 5 + 20 + 50 = 75
   assert.equal(h.result?.points?.p1, 75);
+});
+
+/** A game at this point, for two or more, with the computer at `level`. */
+function against(
+  level: "easy" | "medium" | "hard",
+  cards: Partial<Record<"discard" | `hand-${Seat}`, readonly string[]>>,
+  state: { vulnerable?: Seat; choosing?: boolean; pendingDraw?: number } = {},
+  seats: Seat[] = ["p1", "p2"],
+) {
+  const rules = {
+    ...arcana.rules!,
+    setup: (({ table, setActive }) => {
+      for (const [zone, protos] of Object.entries(cards)) for (const p of protos) table.spawn(p as "W_5", { zone: zone as "discard" });
+      for (let i = 0; i < 20; i++) table.spawn(`${(["W", "C", "S", "P"] as const)[i % 4]!}_${(i % 9) as 0 | 1}`, { zone: "stock" });
+      const now = { ...baseState("p1"), ...state };
+      setActive([now.turn]);
+      return now;
+    }) as NonNullable<typeof arcana.rules>["setup"],
+  };
+  return harness(defineGame(arcana.manifest, rules), { seats, options: { level }, seed: 1 });
+}
+
+/** What the computer in `seat` does, in short: the card it plays, "draw", or a button. */
+function does(h: ReturnType<typeof against>, seat: Seat): string | null {
+  const move = h.bot(seat);
+  if (move?.kind === "button") return move.button;
+  if (move?.kind !== "move") return null;
+  return "zone" in move.to && move.to.zone === "discard" ? h.table.object(move.object)!.proto : "draw";
+}
+
+test("the computer plays its last card, and calls Arcana before its second to last", () => {
+  for (const level of ["easy", "medium", "hard"] as const) {
+    assert.equal(does(against(level, { discard: ["W_5"], "hand-p1": ["W_7"], "hand-p2": ["C_1", "C_2"] }), "p1"), "W_7");
+  }
+  const h = against("hard", { discard: ["W_5"], "hand-p1": ["W_7", "C_7"], "hand-p2": ["C_1", "C_2", "P_4"] });
+  assert.equal(does(h, "p1"), "call-arcana");
+  assert.ok(h.press("p1", "call-arcana").ok);
+  assert.equal(does(h, "p1"), "W_7", "and then plays, once");
+});
+
+test("the computer catches someone who forgot to call Arcana, but only on its turn", () => {
+  const cards = { discard: ["W_5"], "hand-p1": ["W_7", "C_7", "S_1"], "hand-p2": ["C_1"] };
+  const h = against("hard", cards, { vulnerable: "p2" });
+  assert.equal(does(h, "p2"), null);
+  assert.equal(does(h, "p1"), "catch-arcana");
+  assert.notEqual(does(against("hard", cards, { vulnerable: "p1" }), "p1"), "catch-arcana", "it can't catch itself");
+});
+
+test("the computer names a suit it holds, and stops a player who's nearly out", () => {
+  for (const level of ["medium", "hard"] as const) {
+    const choosing = against(
+      level,
+      { discard: ["W_5", "WILD"], "hand-p1": ["P_7", "P_2", "P_9", "C_1"], "hand-p2": ["C_1", "C_2", "C_3"] },
+      { choosing: true },
+    );
+    assert.equal(does(choosing, "p1"), "suit:P");
+    const stop = against(level, { discard: ["W_5"], "hand-p1": ["W_7", "W_3", "W_D2", "C_1"], "hand-p2": ["C_4"] });
+    assert.equal(does(stop, "p1"), "W_D2");
+  }
+});
+
+test("the computer draws, or takes a penalty, when it has nothing to play", () => {
+  const hands = { "hand-p1": ["C_7", "S_1", "P_3"], "hand-p2": ["C_1", "C_2"] };
+  for (const level of ["easy", "medium", "hard"] as const) {
+    assert.equal(does(against(level, { discard: ["W_5"], ...hands }), "p1"), "draw");
+    assert.equal(does(against(level, { discard: ["W_D2"], ...hands }, { pendingDraw: 2 }), "p1"), "take-draw");
+  }
+});
+
+test("the computer can't tell what the others hold, or what's next in the stock", () => {
+  const choice = (level: "medium" | "hard", theirs: string[], next: "W_1" | "C_9") => {
+    const h = against(level, { discard: ["W_5"], "hand-p1": ["W_7", "C_5", "S_5", "WILD", "P_2"], "hand-p2": theirs });
+    h.table.spawn(next, { zone: "stock" });
+    return h.bot("p1");
+  };
+  for (const level of ["medium", "hard"] as const) {
+    assert.deepEqual(choice(level, ["W_1", "W_2", "W4"], "W_1"), choice(level, ["C_1", "S_9", "P_REV"], "C_9"));
+  }
+});
+
+/** Plays a whole game: the computer in these seats, anything that's allowed from the others. Who won. */
+function match(seed: number, seats: Seat[], options: { level: "easy" | "medium" | "hard"; stacking?: "on" | "off" }, computers: readonly Seat[]) {
+  const h = harness(arcana, { seed, seats, options });
+  const rnd = seededRandom(seed);
+  for (let n = 0; !h.result; n++) {
+    assert.ok(n < 2000, "it goes on for ever");
+    const seat = h.active[0] as Seat;
+    if (computers.includes(seat)) {
+      const move = h.bot(seat);
+      assert.ok(move, `${seat} has nothing to do: ${JSON.stringify(h.state)}`);
+      const done = move.kind === "move" ? h.move(seat, move.object, move.to) : h.press(seat, (move as { button: string }).button);
+      assert.ok(done.ok, JSON.stringify([move, done]));
+      continue;
+    }
+    const cards = [...handOf(h, seat), h.table.pile("stock").top()].flatMap((c) => (c && h.hints(seat, c.id).length ? [c.id] : []));
+    const buttons = buttonsIn(h.ui(seat)).map((b) => b.id);
+    if (cards.length && (!buttons.length || rnd.int(0, 1))) {
+      const id = rnd.pick(cards);
+      assert.ok(h.move(seat, id, h.hints(seat, id)[0]!).ok);
+    } else assert.ok(h.press(seat, rnd.pick(buttons)).ok);
+  }
+  return h.result.winners[0] as Seat;
+}
+
+test("the computer plays to the end against itself, at every level and size of table", () => {
+  for (const level of ["easy", "medium", "hard"] as const) {
+    for (const stacking of ["off", "on"] as const) {
+      for (const seats of [["p1", "p2"], ["p1", "p2", "p3"], ["p1", "p2", "p3", "p4"]] as Seat[][]) {
+        for (const seed of [1, 2, 3]) match(seed, seats, { level, stacking }, seats);
+      }
+    }
+  }
+});
+
+test("the computer nearly always beats someone who plays anything", () => {
+  for (const level of ["medium", "hard"] as const) {
+    let won = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const computer = seed % 2 ? "p1" : "p2";
+      if (match(seed, ["p1", "p2"], { level }, [computer]) === computer) won++;
+    }
+    assert.ok(won >= 17, `${level} won ${won} of 20`);
+  }
 });

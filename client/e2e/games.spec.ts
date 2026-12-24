@@ -312,6 +312,30 @@ test("Arcana", async ({ table }) => {
   expect("zone" in to && (to.zone === "discard" || to.zone.startsWith("hand-"))).toBe(true);
 });
 
+test("Arcana: alone against three computers, who take their turns", async ({ table }) => {
+  test.setTimeout(90_000);
+  const [ana] = await table.sitDown("Arcana", 1, { start: false });
+  const { page } = ana!;
+  for (const seat of ["Player 2", "Player 3", "Player 4"]) await ana!.button(`Add computer as ${seat}`).click();
+  await page.getByLabel("How well the computer plays").selectOption("hard");
+  await ana!.button("Start the game").click();
+  await expect(page.locator(".status.mine")).toBeVisible();
+
+  const stock = inZone(await ana!.things(), "stock").at(-1)!;
+  const [marker] = await ana!.markersFor(stock.id);
+  await ana!.clickMarker(marker!);
+  // The card drawn may be one to play or keep.
+  await expect(ana!.button("Keep & pass").or(page.locator(".status:not(.mine)")).first()).toBeVisible();
+  if (await ana!.button("Keep & pass").isVisible()) await ana!.button("Keep & pass").click();
+
+  // Everyone else has had a turn once it's Ana's again, unless they were skipped.
+  await expect(page.locator(".status.mine")).toBeVisible({ timeout: 40_000 });
+  await expect(ana!.log.filter({ hasText: /^Player [234] (plays|draws)/ }).first()).toBeAttached();
+  for (const seat of ["p2", "p3", "p4"]) {
+    expect(inZone(await ana!.things(), `hand-${seat}`).every((c) => c.proto === null)).toBe(true);
+  }
+});
+
 test("Fireworks: hands face outward, clue spends a token, next player plays a card", async ({ table }) => {
   const players = await table.sitDown("Fireworks");
   for (const p of players) {

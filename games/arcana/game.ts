@@ -12,6 +12,8 @@
 // down to one card (or before playing your second-to-last card), or another
 // player can catch you for +2 cards before the next play. First to empty their
 // hand wins and scores the points left in opponents' hands.
+//
+// The computer can play any seat, at three levels: see think.ts.
 
 import {
   button,
@@ -19,6 +21,7 @@ import {
   defineManifest,
   row,
   text,
+  type BotCtx,
   type DeepReadonly,
   type HandleCtx,
   type HandZone,
@@ -29,6 +32,7 @@ import {
   type UiNode,
   zoneOf,
 } from "../../sdk/src/index.ts";
+import { type Seen, LEVELS, chooseCard, chooseSuit } from "./think.ts";
 
 const SEATS = ["p1", "p2", "p3", "p4"] as const;
 const SUITS = ["W", "C", "S", "P"] as const;
@@ -89,6 +93,7 @@ const manifest = defineManifest({
   minPlayers: 2,
   options: {
     stacking: { label: "Draw stacking", choices: ["off", "on"], default: "off" },
+    level: { label: "How well the computer plays", choices: ["easy", "medium", "hard"], default: "medium" },
   },
   assets: {
     faces: { kind: "cardSheet", path: "cards.webp", cols: 9, rows: 6, count: 54, back: "back" },
@@ -217,6 +222,26 @@ const canPass = (table: SeenTable<N>, state: DeepReadonly<State>, seat: Seat) =>
   seat === state.turn &&
   !canPlay(table, state, seat) &&
   !canDraw(table);
+
+/** A card's place on the sheet of faces, which is how think.ts knows it. */
+const numberOf = (card: Card): number =>
+  isWild(card) ? 52 + WILDS.indexOf(card) : SUITS.indexOf(suitOf(card)!) * 13 + RANKS.indexOf(rankOf(card) as Rank);
+
+/** What `seat` knows on its turn. */
+function seenBy(seat: Seat, { table, state, seats, options }: BotCtx<State, N>): Seen {
+  const cards = (zone: N["zone"]) => table.pile(zone).objects.flatMap((c) => (c.proto ? [numberOf(c.proto)] : []));
+  const top = table.pile("discard").top()!.proto!;
+  const drawn = table.pile(hand(seat)).objects.find((c) => c.id === state.drawnCard)?.proto;
+  return {
+    hand: cards(hand(seat)),
+    others: seats.slice(1).map((_, i) => table.pile(hand(stepSeat(seats, seat, state.direction, i + 1))).objects.length),
+    discard: cards("discard"),
+    suit: SUITS.indexOf(state.suit ?? suitOf(top) ?? SUITS[0]),
+    pending: state.pendingDraw,
+    stacking: options.stacking === "on",
+    drawn: drawn ? numberOf(drawn) : null,
+  };
+}
 
 function reshuffleIfEmpty(ctx: HandleCtx<State, N>) {
   const { table } = ctx;
@@ -530,6 +555,33 @@ export default defineGame(manifest, {
     }
     if (where === hand(seat) && playable(table, state, card.proto)) return [{ zone: "discard" }];
     return [];
+  },
+
+  bot(seat, ctx) {
+    const { table, state, options, random } = ctx;
+    const level = LEVELS[options.level];
+    const press = (button: string) => ({ kind: "button", button }) as const;
+    // Its last chance to: playing or drawing lets them off.
+    if (state.vulnerable && state.vulnerable !== seat && random.int(1, 100) <= level.catches) {
+      return press("catch-arcana");
+    }
+    const seen = seenBy(seat, ctx);
+    if (state.choosing) return press(`suit:${SUITS[chooseSuit(seen, options.level, random)]!}`);
+
+    // Having called Arcana, it plays.
+    const mayDraw = state.called !== seat && (state.drawnCard !== null || state.pendingDraw > 0 || canDraw(table));
+    const chosen = chooseCard(seen, options.level, mayDraw, random);
+    if (chosen === null) {
+      if (state.drawnCard !== null) return press("keep");
+      if (state.pendingDraw > 0) return press("take-draw");
+      const top = table.pile("stock").top();
+      return top ? { kind: "move", object: top.id, to: { zone: hand(seat) } } : press("pass");
+    }
+    if (canCallFirst(table, state, seat) && random.int(1, 100) <= level.calls) return press("call-arcana");
+    const card = table
+      .pile(hand(seat))
+      .objects.find((c) => (state.drawnCard ? c.id === state.drawnCard : c.proto && numberOf(c.proto) === chosen))!;
+    return { kind: "move", object: card.id, to: { zone: "discard" } };
   },
 
   status(seat, { table, state, result }) {

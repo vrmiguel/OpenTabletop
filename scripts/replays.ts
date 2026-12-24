@@ -40,7 +40,7 @@ export const scenarios: Scenario[] = [
   { name: "ludo", pack: "ludo", seed: 12, seats: ["red", "yellow"], options: { pieces: 2 }, steps: 500 },
   { name: "ludo-house-rules", pack: "ludo", seed: 8, options: { pieces: 3, enter: "1 or 6", blocks: "on", until: "only one is left" }, steps: 300 },
   { name: "arcana", pack: "arcana", seed: 5, seats: ["p1", "p2"], steps: 200 },
-  { name: "arcana-stacking", pack: "arcana", seed: 11, seats: ["p1", "p2", "p3"], options: { stacking: "on" }, steps: 200 },
+  { name: "arcana-stacking", pack: "arcana", seed: 11, seats: ["p1", "p2", "p3"], options: { stacking: "on", level: "hard" }, steps: 200 },
   { name: "fireworks", pack: "fireworks", seed: 4, seats: ["p1", "p2"], steps: 200 },
   { name: "fireworks-four", pack: "fireworks", seed: 9, seats: ["p1", "p2", "p3", "p4"], steps: 200 },
 ];

@@ -39,6 +39,15 @@
         "on"
       ],
       "default": "off"
+    },
+    "level": {
+      "label": "How well the computer plays",
+      "choices": [
+        "easy",
+        "medium",
+        "hard"
+      ],
+      "default": "medium"
     }
   },
   "assets": {

@@ -44,7 +44,7 @@
   "assets": {
     "faces": {
       "kind": "cardSheet",
-      "path": "cards.svg",
+      "path": "cards.webp",
       "cols": 9,
       "rows": 6,
       "count": 54,
@@ -52,7 +52,7 @@
     },
     "back": {
       "kind": "image",
-      "path": "back.svg"
+      "path": "back.webp"
     },
     "cover": {
       "kind": "image",

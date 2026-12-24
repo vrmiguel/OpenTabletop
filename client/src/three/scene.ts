@@ -30,7 +30,7 @@ import { Falls } from "./falls";
 import { Flights } from "./flights";
 import { clearMarkers, drawMarkers, lightMarker, markerAt } from "./markers";
 import { surround } from "./surroundings";
-import { type TableArt, drawTable, light } from "./tableArt";
+import { type TableArt, drawTable, light, shineFrom } from "./tableArt";
 import { build } from "./things";
 import { Walks } from "./walks";
 
@@ -74,6 +74,8 @@ export interface Probe {
   markers: { location: Location; at: PagePoint }[];
   /** Whether something is at hand to let fall, and the cell it would land in from where the pointer is. */
   drop: { ready: boolean; over: Location | null };
+  /** How far round the table the sun is from the camera, in degrees. */
+  sun: number;
 }
 
 declare global {
@@ -108,6 +110,7 @@ export class TableScene {
   readonly #things = new THREE.Group();
   readonly #markers = new THREE.Group();
   readonly #art: TableArt;
+  readonly #sun: THREE.DirectionalLight;
   readonly #unsurround: () => void;
   readonly #ray = new THREE.Raycaster();
   readonly #clock = new THREE.Clock();
@@ -188,7 +191,7 @@ export class TableScene {
     this.#scene.background = new THREE.Color("#0d2619");
     this.#scene.add(this.#things, this.#markers);
     this.#unsurround = surround(this.#renderer, this.#scene);
-    light(this.#scene, this.#layout);
+    this.#sun = light(this.#scene, this.#layout);
     this.#art = drawTable(this.#scene, this.#layout);
     this.#look(null);
 
@@ -227,10 +230,11 @@ export class TableScene {
 
   // ---------------------------------------------------------------- the camera
 
-  /** Puts the camera behind a seat (or the first one, to watch). */
+  /** Puts the camera behind a seat (or the first one, to watch), and the sun with it. */
   #look(seat: string | null) {
     const side = this.#layout.seatSide(seat);
     for (const label of this.#art.labels) label.rotation.y = yawOf(side);
+    shineFrom(this.#sun, this.#layout, side);
     const { position, target } = framing(this.#layout, side, this.#camera.aspect || 1, this.#screen);
     this.#camera.position.set(...position);
     this.#controls.target.set(...target);
@@ -538,6 +542,7 @@ export class TableScene {
 
   /** What's on the table and where on the page: browser tests read the table with it. */
   probe(): Probe {
+    const round = ({ position }: THREE.Object3D) => THREE.MathUtils.radToDeg(Math.atan2(position.x, position.z));
     return {
       viewer: this.#viewer ?? null,
       selected: this.#selected,
@@ -557,6 +562,7 @@ export class TableScene {
         })),
       ),
       drop: { ready: !!this.#dropper.ready, over: this.#dropper.over },
+      sun: THREE.MathUtils.euclideanModulo(round(this.#sun) - round(this.#camera), 360),
     };
   }
 

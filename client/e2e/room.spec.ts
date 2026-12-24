@@ -100,6 +100,12 @@ test("someone watching sees the moves but can't touch", async ({ table }) => {
   await expect.poll(async () => (await pawnOn(cleo, 4, 3))?.proto).toBe("white-pawn");
 });
 
+test("the light comes from behind every player, on the cards they hold up", async ({ table }) => {
+  const players = await table.sitDown("Crazy Eights", 4);
+  // Over the right shoulder, from whichever side of the table they sit at.
+  for (const p of players) expect((await p.probe()).sun, p.name).toBeCloseTo(29.7, 1);
+});
+
 test("a reload comes back to the same seat and game", async ({ table }) => {
   const [white, black] = await table.sitDown("Chess");
   const pawn = (await pawnOn(white!, 4, 1))!;

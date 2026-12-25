@@ -541,6 +541,48 @@ export const dominoesArt = (): Record<string, string> => ({
   "back.svg": dominoBack(),
 });
 
+// ---------------------------------------------------------------- loose letters
+
+/** The letters, seven to a row, and each tile's side. */
+const LETTER_TILE = 200;
+
+function letterFace(letter: string): string {
+  const s = LETTER_TILE;
+  return (
+    `<rect width="${s}" height="${s}" fill="#d8c398"/>` +
+    `<rect x="5" y="5" width="${s - 10}" height="${s - 10}" rx="26" fill="#f6ecd3"/>` +
+    `<path d="M22 ${s - 12}H${s - 31}A19 19 0 0 0 ${s - 12} ${s - 31}V22" fill="none" stroke="#cdb581" stroke-width="7" stroke-linecap="round" opacity="0.7"/>` +
+    `<text x="${s / 2}" y="${s / 2 + 52}" font-size="150" font-weight="bold" fill="#24323f" text-anchor="middle" ${SERIF}>${letter}</text>`
+  );
+}
+
+export function letterSheet(): string {
+  const s = LETTER_TILE;
+  const tiles = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map(
+    (letter, i) => `<g transform="translate(${(i % 7) * s} ${Math.floor(i / 7) * s})">${letterFace(letter)}</g>`,
+  );
+  return svg(s * 7, s * 4, tiles.join("\n"));
+}
+
+/** A tile's underside: a little flourish, the same whichever way it's turned. */
+export function letterBack(): string {
+  const s = LETTER_TILE;
+  const petal = (turn: number) => `<ellipse cx="100" cy="72" rx="11" ry="24" transform="rotate(${turn} 100 100)" fill="#e6b85c"/>`;
+  return svg(
+    s,
+    s,
+    `<rect width="${s}" height="${s}" fill="#1d4a52"/>` +
+      `<rect x="14" y="14" width="${s - 28}" height="${s - 28}" rx="20" fill="#2a6a72" stroke="#e6b85c" stroke-opacity="0.75" stroke-width="5"/>` +
+      [0, 90, 180, 270].map(petal).join("") +
+      `<circle cx="100" cy="100" r="10" fill="#f6ecd3"/>`,
+  );
+}
+
+export const looseLettersArt = (): Record<string, string> => ({
+  "letters.svg": letterSheet(),
+  "back.svg": letterBack(),
+});
+
 // ---------------------------------------------------------------- fireworks
 
 const FIREWORKS_CARD = [580, 820] as const;
@@ -882,6 +924,7 @@ export function art(): Record<string, Record<string, string>> {
     "four-in-a-row": fourInARowArt(),
     "four-walls": fourWallsArt(),
     dominoes: dominoesArt(),
+    "loose-letters": looseLettersArt(),
     fireworks: fireworksArt(),
     ludo: ludoArt(),
   };

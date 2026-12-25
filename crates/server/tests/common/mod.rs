@@ -27,7 +27,7 @@ pub fn packs_folder() -> PathBuf {
 /// Far longer than anything here takes, so a slow computer doesn't fail.
 pub const PATIENCE: Duration = Duration::from_secs(20);
 
-pub const PACKS: [(&str, &str); 14] = [
+pub const PACKS: [(&str, &str); 15] = [
     (
         "arcana",
         include_str!("../../../script/tests/packs/arcana.js"),
@@ -76,6 +76,10 @@ pub const PACKS: [(&str, &str); 14] = [
     (
         "hexbugs",
         include_str!("../../../script/tests/packs/hexbugs.js"),
+    ),
+    (
+        "loose-letters",
+        include_str!("../../../script/tests/packs/loose-letters.js"),
     ),
     ("ludo", include_str!("../../../script/tests/packs/ludo.js")),
 ];
@@ -324,7 +328,10 @@ impl Client {
                 if let Some(old) = self.game.take() {
                     kept.rolling = kept.rolling.or(old.rolling);
                     kept.poses = kept.poses.or(old.poses);
-                    kept.objects = kept.objects.or(old.objects);
+                    kept.objects = match (&kept.changed, old.objects) {
+                        (Some(change), Some(objects)) => Some(change.apply(&objects)),
+                        (_, objects) => kept.objects.or(objects),
+                    };
                     kept.panels = kept.panels.or(old.panels);
                     kept.players = kept.players.or(old.players);
                     kept.history = kept.history.or(old.history);
@@ -334,6 +341,7 @@ impl Client {
                     self.log.extend(change.add.iter().cloned());
                 }
                 kept.log = None;
+                kept.changed = None;
                 self.game = Some(kept);
             }
             other => self.other.push(other.clone()),

@@ -8,7 +8,7 @@ use opentabletop_engine::{
     Action, Cell, Filter, Location, Manifest, Room, RoomConfig, SpawnOptions, Verdict,
 };
 
-const PACKS: [(&str, &str); 14] = [
+const PACKS: [(&str, &str); 15] = [
     ("arcana", include_str!("packs/arcana.json")),
     ("backgammon", include_str!("packs/backgammon.json")),
     ("checkers", include_str!("packs/checkers.json")),
@@ -22,6 +22,7 @@ const PACKS: [(&str, &str); 14] = [
     ("goofspiel", include_str!("packs/goofspiel.json")),
     ("hex", include_str!("packs/hex.json")),
     ("hexbugs", include_str!("packs/hexbugs.json")),
+    ("loose-letters", include_str!("packs/loose-letters.json")),
     ("ludo", include_str!("packs/ludo.json")),
 ];
 

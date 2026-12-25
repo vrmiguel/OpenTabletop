@@ -52,6 +52,14 @@ impl Cell {
     pub const fn new(col: i32, row: i32) -> Self {
         Cell { col, row }
     }
+
+    /// This many columns and rows further. A client says how many: any number is safe.
+    pub const fn shifted(self, by: Cell) -> Self {
+        Cell {
+            col: self.col.saturating_add(by.col),
+            row: self.row.saturating_add(by.row),
+        }
+    }
 }
 
 /// Where an object is, or where it should go, in the shapes packs use.

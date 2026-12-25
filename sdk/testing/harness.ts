@@ -656,6 +656,18 @@ export function harness<const M extends Manifest, S extends JsonObject>(game: Ga
       if (manifest.prototypes[o.proto]?.fixed) return "That can't be picked up.";
       if (store.inFlight(o.id)) return "Those dice are still rolling.";
     }
+    if (intent.kind === "shift") {
+      const spots = intent.objects.map((id) => store.objs.get(id)?.where);
+      if (!spots.length || spots.some((w) => w?.kind !== "cell")) return "Only things on a grid can be moved together.";
+      if (intent.objects.some((id) => manifest.prototypes[store.get(id).proto]?.fixed)) return "That can't be picked up.";
+      const cells = spots.flatMap((w) => (w?.kind === "cell" ? [w] : []));
+      const id = cells[0]!.zone;
+      if (cells.some((w) => w.zone !== id) || new Set(intent.objects).size !== intent.objects.length) return "Only things on one grid can be moved together.";
+      const z = store.zone(id);
+      if (z.kind !== "grid" || z.arrangedBy !== intent.seat) return "Those aren't yours to arrange.";
+      const { by } = intent;
+      if (!cells.every(({ cell }) => store.usable(id, { col: cell.col + by.col, row: cell.row + by.row }))) return "There's no room for them there.";
+    }
     if (intent.kind === "roll") {
       if (!intent.dice.length || !intent.dice.every((d) => store.objs.has(d) && store.isDie(d))) return "Only dice can be rolled.";
       if (intent.dice.some((d) => store.inFlight(d))) return "Those dice are still rolling.";
@@ -825,6 +837,12 @@ export function harness<const M extends Manifest, S extends JsonObject>(game: Ga
     const i = intent;
     const verdict = transaction(intent, () => {}, () => {
       if (i.kind === "move") store.move(i.object, i.to);
+      if (i.kind === "shift") {
+        for (const id of i.objects) {
+          const { where } = store.get(id);
+          if (where.kind === "cell") store.move(id, { zone: where.zone, cell: { col: where.cell.col + i.by.col, row: where.cell.row + i.by.row } });
+        }
+      }
       if (i.kind === "flip") store.flip(i.object);
       if (i.kind === "roll") store.roll(i.dice);
     });

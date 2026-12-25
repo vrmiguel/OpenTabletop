@@ -1,0 +1,473 @@
+{
+  "id": "org.tabletop.loose-letters",
+  "name": "Loose Letters",
+  "about": "Plays like Bananagrams, a game by Abe Nathanson.",
+  "version": "0.1.0",
+  "sdk": 0,
+  "seats": [
+    {
+      "id": "p1",
+      "name": "Player 1",
+      "color": "#c0392b",
+      "side": 0,
+      "focus": "tiles-p1"
+    },
+    {
+      "id": "p2",
+      "name": "Player 2",
+      "color": "#2c6fbb",
+      "side": 180,
+      "focus": "tiles-p2"
+    },
+    {
+      "id": "p3",
+      "name": "Player 3",
+      "color": "#2a9d5c",
+      "side": 90,
+      "focus": "tiles-p3"
+    },
+    {
+      "id": "p4",
+      "name": "Player 4",
+      "color": "#c98a1a",
+      "side": 270,
+      "focus": "tiles-p4"
+    }
+  ],
+  "minPlayers": 2,
+  "options": {
+    "start": {
+      "label": "Tiles to start with",
+      "choices": [
+        21,
+        15,
+        11
+      ],
+      "default": 21
+    }
+  },
+  "assets": {
+    "cover": {
+      "kind": "image",
+      "path": "cover.webp"
+    },
+    "letters": {
+      "kind": "cardSheet",
+      "path": "letters.svg",
+      "cols": 7,
+      "rows": 4,
+      "count": 26,
+      "back": "back"
+    },
+    "back": {
+      "kind": "image",
+      "path": "back.svg"
+    }
+  },
+  "prototypes": {
+    "A": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          2.4,
+          2.4
+        ],
+        "thickness": 0.7,
+        "sheet": "letters",
+        "index": 0
+      },
+      "physics": false
+    },
+    "B": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          2.4,
+          2.4
+        ],
+        "thickness": 0.7,
+        "sheet": "letters",
+        "index": 1
+      },
+      "physics": false
+    },
+    "C": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          2.4,
+          2.4
+        ],
+        "thickness": 0.7,
+        "sheet": "letters",
+        "index": 2
+      },
+      "physics": false
+    },
+    "D": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          2.4,
+          2.4
+        ],
+        "thickness": 0.7,
+        "sheet": "letters",
+        "index": 3
+      },
+      "physics": false
+    },
+    "E": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          2.4,
+          2.4
+        ],
+        "thickness": 0.7,
+        "sheet": "letters",
+        "index": 4
+      },
+      "physics": false
+    },
+    "F": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          2.4,
+          2.4
+        ],
+        "thickness": 0.7,
+        "sheet": "letters",
+        "index": 5
+      },
+      "physics": false
+    },
+    "G": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          2.4,
+          2.4
+        ],
+        "thickness": 0.7,
+        "sheet": "letters",
+        "index": 6
+      },
+      "physics": false
+    },
+    "H": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          2.4,
+          2.4
+        ],
+        "thickness": 0.7,
+        "sheet": "letters",
+        "index": 7
+      },
+      "physics": false
+    },
+    "I": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          2.4,
+          2.4
+        ],
+        "thickness": 0.7,
+        "sheet": "letters",
+        "index": 8
+      },
+      "physics": false
+    },
+    "J": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          2.4,
+          2.4
+        ],
+        "thickness": 0.7,
+        "sheet": "letters",
+        "index": 9
+      },
+      "physics": false
+    },
+    "K": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          2.4,
+          2.4
+        ],
+        "thickness": 0.7,
+        "sheet": "letters",
+        "index": 10
+      },
+      "physics": false
+    },
+    "L": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          2.4,
+          2.4
+        ],
+        "thickness": 0.7,
+        "sheet": "letters",
+        "index": 11
+      },
+      "physics": false
+    },
+    "M": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          2.4,
+          2.4
+        ],
+        "thickness": 0.7,
+        "sheet": "letters",
+        "index": 12
+      },
+      "physics": false
+    },
+    "N": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          2.4,
+          2.4
+        ],
+        "thickness": 0.7,
+        "sheet": "letters",
+        "index": 13
+      },
+      "physics": false
+    },
+    "O": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          2.4,
+          2.4
+        ],
+        "thickness": 0.7,
+        "sheet": "letters",
+        "index": 14
+      },
+      "physics": false
+    },
+    "P": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          2.4,
+          2.4
+        ],
+        "thickness": 0.7,
+        "sheet": "letters",
+        "index": 15
+      },
+      "physics": false
+    },
+    "Q": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          2.4,
+          2.4
+        ],
+        "thickness": 0.7,
+        "sheet": "letters",
+        "index": 16
+      },
+      "physics": false
+    },
+    "R": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          2.4,
+          2.4
+        ],
+        "thickness": 0.7,
+        "sheet": "letters",
+        "index": 17
+      },
+      "physics": false
+    },
+    "S": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          2.4,
+          2.4
+        ],
+        "thickness": 0.7,
+        "sheet": "letters",
+        "index": 18
+      },
+      "physics": false
+    },
+    "T": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          2.4,
+          2.4
+        ],
+        "thickness": 0.7,
+        "sheet": "letters",
+        "index": 19
+      },
+      "physics": false
+    },
+    "U": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          2.4,
+          2.4
+        ],
+        "thickness": 0.7,
+        "sheet": "letters",
+        "index": 20
+      },
+      "physics": false
+    },
+    "V": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          2.4,
+          2.4
+        ],
+        "thickness": 0.7,
+        "sheet": "letters",
+        "index": 21
+      },
+      "physics": false
+    },
+    "W": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          2.4,
+          2.4
+        ],
+        "thickness": 0.7,
+        "sheet": "letters",
+        "index": 22
+      },
+      "physics": false
+    },
+    "X": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          2.4,
+          2.4
+        ],
+        "thickness": 0.7,
+        "sheet": "letters",
+        "index": 23
+      },
+      "physics": false
+    },
+    "Y": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          2.4,
+          2.4
+        ],
+        "thickness": 0.7,
+        "sheet": "letters",
+        "index": 24
+      },
+      "physics": false
+    },
+    "Z": {
+      "appearance": {
+        "shape": "card",
+        "size": [
+          2.4,
+          2.4
+        ],
+        "thickness": 0.7,
+        "sheet": "letters",
+        "index": 25
+      },
+      "physics": false
+    }
+  },
+  "zones": {
+    "heap": {
+      "kind": "area",
+      "at": [
+        0,
+        0
+      ],
+      "size": [
+        37,
+        37
+      ],
+      "scatter": true
+    },
+    "tiles-p1": {
+      "kind": "grid",
+      "at": [
+        0,
+        46
+      ],
+      "rotation": 0,
+      "cols": 15,
+      "rows": 19,
+      "cell": 2.6,
+      "arrangedBy": "p1",
+      "unmarked": true
+    },
+    "tiles-p2": {
+      "kind": "grid",
+      "at": [
+        0,
+        -46
+      ],
+      "rotation": 180,
+      "cols": 15,
+      "rows": 19,
+      "cell": 2.6,
+      "arrangedBy": "p2",
+      "unmarked": true
+    },
+    "tiles-p3": {
+      "kind": "grid",
+      "at": [
+        -46,
+        0
+      ],
+      "rotation": 90,
+      "cols": 15,
+      "rows": 19,
+      "cell": 2.6,
+      "arrangedBy": "p3",
+      "unmarked": true
+    },
+    "tiles-p4": {
+      "kind": "grid",
+      "at": [
+        46,
+        0
+      ],
+      "rotation": 270,
+      "cols": 15,
+      "rows": 19,
+      "cell": 2.6,
+      "arrangedBy": "p4",
+      "unmarked": true
+    }
+  }
+}

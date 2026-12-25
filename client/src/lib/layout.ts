@@ -6,6 +6,7 @@
 // so a zone with its seat's side as rotation faces that seat. Seen from its own
 // seat, a zone's local +X is to the right and local -Z is away.
 
+import { heap } from "./heap.ts";
 import type { Appearance, ClientObject, Location, Manifest, Vec2, Zone } from "./protocol";
 
 export interface Spot {
@@ -350,6 +351,7 @@ export class Layout {
     const inCell = new Map<string, number>();
     const cellCount = new Map<string, number>();
     const inHand = new Map<string, ClientObject[]>();
+    const inHeap = new Map<string, ClientObject[]>();
     const inArea = new Map<string, number>();
     const areaCount = new Map<string, number>();
     const cellKey = (l: Extract<Location, { cell: unknown }>) => `${l.zone} ${l.cell.col} ${l.cell.row}`;
@@ -403,12 +405,28 @@ export class Layout {
         const index = "index" in loc ? loc.index : 0;
         const [x, y, z] = this.pileSpot(loc.zone, index, a);
         spots.set(o.id, lying(x, y, z, rotation));
+      } else if (zone.kind === "area" && zone.scatter) {
+        inHeap.set(loc.zone, [...(inHeap.get(loc.zone) ?? []), o]);
       } else if (zone.kind === "area") {
         const index = "index" in loc ? loc.index : (inArea.get(loc.zone) ?? 0);
         inArea.set(loc.zone, Math.max(inArea.get(loc.zone) ?? 0, index + 1));
         const [x, y, z] = this.areaSpot(loc.zone, index, a, areaCount.get(loc.zone));
         spots.set(o.id, lying(x, y, z, rotation));
       }
+    }
+    for (const [zoneId, heaped] of inHeap) {
+      const zone = this.zone(zoneId);
+      if (zone?.kind !== "area") continue;
+      const looks = heaped.map(look);
+      const foot = looks.map(footprint).reduce(([w, d], [ow, od]) => [Math.max(w, ow), Math.max(d, od)]);
+      const lying = heap(heaped.map((o) => o.id), zone.size, foot, Math.max(...looks.map(thickness)));
+      heaped.forEach((o, i) => {
+        const { x: lx, z: lz, turn: degrees, under } = lying[i]!;
+        const [x, z] = turn([lx, lz], zone.rotation ?? 0);
+        const at: Vec2 = [zone.at[0] + x, zone.at[1] + z];
+        const y = this.floor(...at) + under + originHeight(looks[i]!);
+        spots.set(o.id, { x: at[0], y, z: at[1], yaw: yawOf((zone.rotation ?? 0) + degrees), tilt: 0, faceUp: o.faceUp });
+      });
     }
     for (const [zoneId, held] of inHand) {
       const zone = this.zone(zoneId);

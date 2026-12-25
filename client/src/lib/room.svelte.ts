@@ -1,6 +1,7 @@
 // Everything this page knows about its room. The server decides; this listens,
 // and sends requests.
 
+import { change } from "./change.ts";
 import type {
   ClientAction,
   ClientMessage,
@@ -23,7 +24,7 @@ import { CLOSE } from "./protocol";
 import { forgetSeat, keepSeat } from "./seats";
 
 /** An update with every part filled in from the ones before. */
-export type View = Omit<Update, "rolling" | "poses" | "objects" | "panels" | "log" | "players" | "history"> & {
+export type View = Omit<Update, "rolling" | "poses" | "objects" | "changed" | "panels" | "log" | "players" | "history"> & {
   rolling: Rolling[];
   poses: Record<string, Pose>;
   objects: ClientObject[];
@@ -214,13 +215,13 @@ export class Room {
 
   #update(update: Update) {
     const old = this.view;
-    const { rolling, poses, objects, panels, log, players, history, ...rest } = update;
+    const { rolling, poses, objects, changed, panels, log, players, history, ...rest } = update;
     if (log) this.log = [...this.log.slice(0, log.keep), ...log.add];
     this.view = {
       ...rest,
       rolling: rolling ?? old?.rolling ?? [],
       poses: poses ?? old?.poses ?? {},
-      objects: objects ?? old?.objects ?? [],
+      objects: objects ?? (changed ? change(old?.objects ?? [], changed) : old?.objects) ?? [],
       panels: panels ?? old?.panels ?? [],
       players: players ?? old?.players ?? {},
       history: history ?? old?.history ?? [],

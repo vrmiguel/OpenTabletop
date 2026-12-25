@@ -41,6 +41,9 @@
   }
 
   const view = $derived(room.view);
+  // A seat may have a zone of its own that its player looks at up close.
+  let close = $state(true);
+  const canLookClose = $derived(!!view?.seat && !!room.manifest?.seats.find((s) => s.id === view.seat)?.focus);
   // A game's panels are for playing it: between games the room's card has the say.
   const panels = $derived(room.stage === "lobby" ? [] : (view?.panels ?? []));
   const place = (where: string) => panels.filter((p) => p.place === where);
@@ -124,7 +127,7 @@
 
 <div class="room" class:dim={showLobby}>
   {#if room.manifest}
-    <TableView {room} onChoice={chose} />
+    <TableView {room} {close} onChoice={chose} />
   {:else}
     <div class="backdrop felt"></div>
   {/if}
@@ -145,6 +148,15 @@
     {#if !room.online && !room.ending}<div class="status offline">Reconnecting…</div>{/if}
 
     <div class="actions">
+      {#if canLookClose && room.stage !== "lobby"}
+        {@const says = close ? "Whole table" : "My side"}
+        <button class="btn glass" onclick={() => (close = !close)} title={says} aria-label={says}>
+          <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="10.5" cy="10.5" r="6.5" /><path d="m20 20-4.8-4.8" /><path d="M7.5 10.5h6" />{#if !close}<path d="M10.5 7.5v6" />{/if}
+          </svg>
+          <span class="word">{says}</span>
+        </button>
+      {/if}
       {#if view?.canUndo}
         <button class="btn glass" onclick={() => room.undo()} title="Undo (Ctrl+Z)" aria-label="Undo">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5" /><path d="M4 9h11a5 5 0 0 1 0 10h-3" /></svg>

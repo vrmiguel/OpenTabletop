@@ -51,7 +51,7 @@ fn typescript() -> String {
     let mut text = String::from(
         "// Made from the Rust types in crates/protocol and crates/engine. Don't edit this by hand:\n\
          //   UPDATE_TYPES=1 cargo test -p opentabletop-protocol --test typescript\n\n\
-         import type {\n  Asset,\n  GameRecord,\n  GameResult,\n  Location,\n  Manifest,\n  OptionDef,\n  \
+         import type {\n  Asset,\n  Cell,\n  GameRecord,\n  GameResult,\n  Location,\n  Manifest,\n  OptionDef,\n  \
          OptionValue,\n  Panel,\n  SeatDef,\n} from \"../src/index.ts\";\n\n\
          /**\n * A pose on the table: where an object's middle is, in cm, then its rotation\n * \
          as a quaternion `x, y, z, w`. A d6 with no rotation shows 1 up (+Y), 2 on\n * +X and \

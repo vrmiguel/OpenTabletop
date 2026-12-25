@@ -6,8 +6,9 @@ use std::sync::Arc;
 
 use opentabletop_engine::ui::{PanelPlace, UiNode, button};
 use opentabletop_engine::{
-    Action, Error, Filter, GameResult, HandleCtx, HookError, Intent, Location, Manifest, Next,
-    ObjectId, Panel, Room, RoomConfig, Rules, SetupCtx, SpawnOptions, Verdict, ViewCtx, Viewer,
+    Action, Cell, Error, Filter, GameResult, HandleCtx, HookError, Intent, Location, Manifest,
+    Next, ObjectId, Panel, Room, RoomConfig, Rules, SetupCtx, SpawnOptions, Verdict, ViewCtx,
+    Viewer,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -1131,4 +1132,77 @@ fn an_outward_hand_hides_faces_from_its_owner_and_shows_them_to_others() {
         ),
         (before.0.as_str(), before.1.as_str())
     );
+}
+
+// ---------------------------------------------------------------- a grid to arrange
+
+#[test]
+fn things_on_a_grid_of_ones_own_move_together_or_not_at_all() {
+    let mat = |seat: &str, z: i32| {
+        json!({"kind": "grid", "at": [0, z], "cols": 4, "rows": 3, "cell": 2,
+               "arrangedBy": seat, "mask": ["xxxx", "xxxx", "xxx."]})
+    };
+    let at = |zone: &str, col: i32, row: i32| json!({"proto": "tile", "at": {"zone": zone, "cell": {"col": col, "row": row}}});
+    let m = json!({
+        "id": "org.tabletop.mats", "name": "Mats", "version": "0.0.0", "sdk": 0,
+        "seats": [
+            {"id": "a", "name": "A", "color": "#f00", "side": 0},
+            {"id": "b", "name": "B", "color": "#00f", "side": 180}
+        ],
+        "assets": {},
+        "prototypes": {"tile": {"appearance": {"shape": "token", "diameter": 2, "height": 0.5}}},
+        "zones": {"mat-a": mat("a", 10), "mat-b": mat("b", -10), "bag": {"kind": "area", "at": [0, 0], "size": [5, 5]}},
+        "objects": [at("mat-a", 0, 0), at("mat-a", 1, 0), at("mat-a", 3, 0), at("mat-b", 0, 0),
+                    {"proto": "tile", "at": {"zone": "bag"}}]
+    });
+    let m = Arc::new(Manifest::from_json(&m.to_string()).unwrap());
+    let mut room = Room::new(m, None, RoomConfig::default()).unwrap();
+    let ids: Vec<ObjectId> = room
+        .table()
+        .objects(&Filter::default())
+        .iter()
+        .map(|o| o.id)
+        .collect();
+    let [left, right, apart, theirs, bagged] = ids[..] else {
+        panic!("five tiles")
+    };
+    let mut shift = |seat: &str, objects: &[ObjectId], col: i32, row: i32| {
+        let objects = objects.to_vec();
+        let by = Cell::new(col, row);
+        let verdict = room.act(seat, Action::Shift { objects, by }).unwrap();
+        let cells: Vec<Location> = [left, right, apart]
+            .iter()
+            .map(|&id| room.table().object(id).unwrap().location)
+            .collect();
+        (verdict.reason().unwrap_or("ok").to_owned(), cells)
+    };
+    let cells = |cells: [(i32, i32); 3]| cells.map(|(c, r)| Location::cell("mat-a", c, r)).to_vec();
+    let start = cells([(0, 0), (1, 0), (3, 0)]);
+
+    // Each may take the place another of them leaves.
+    let (said, now) = shift("a", &[left, right], 1, 0);
+    assert_eq!(
+        (said.as_str(), now),
+        ("ok", cells([(1, 0), (2, 0), (3, 0)]))
+    );
+    // Onto one that stays, nothing moves.
+    let (said, now) = shift("a", &[left, right], 1, 0);
+    assert_eq!(said, "That square is full.");
+    assert_eq!(now, cells([(1, 0), (2, 0), (3, 0)]));
+    assert_eq!(shift("a", &[left, right], -1, 0).1, start);
+
+    for (seat, objects, by, reason) in [
+        ("a", vec![left, right], (-1, 0), "no room for them"),
+        ("a", vec![apart], (0, 2), "no room for them"),
+        ("a", vec![left], (i32::MAX, i32::MIN), "no room for them"),
+        ("b", vec![left], (0, 1), "aren't yours"),
+        ("a", vec![left, theirs], (0, 1), "one grid"),
+        ("a", vec![left, left], (0, 1), "one grid"),
+        ("a", vec![left, bagged], (0, 1), "on a grid"),
+        ("a", vec![], (0, 1), "on a grid"),
+    ] {
+        let (said, now) = shift(seat, &objects, by.0, by.1);
+        assert!(said.contains(reason), "{said}, not {reason}");
+        assert_eq!(now, start);
+    }
 }

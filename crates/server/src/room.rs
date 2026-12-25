@@ -8,8 +8,8 @@ use opentabletop_engine::{
 };
 use opentabletop_physics::{FRAME_MS, Pose};
 use opentabletop_protocol::{
-    ClientAction, ClientMessage, JoinError, Joined, LogChange, Member, MemberId, Refusal, Rolling,
-    RoomInfo, ServerMessage, Stage, Token, Update, close,
+    ClientAction, ClientMessage, JoinError, Joined, LogChange, Member, MemberId, ObjectsChange,
+    Refusal, Rolling, RoomInfo, ServerMessage, Stage, Token, Update, close,
 };
 use opentabletop_script::Pack;
 use serde_json::{Map, Value};
@@ -1041,6 +1041,13 @@ fn resolved(room: &Room, seat: &str, action: ClientAction) -> Result<Action, Ref
             object: resolve(&object)?,
             to,
         },
+        ClientAction::Shift { objects, by } => Action::Shift {
+            objects: objects
+                .iter()
+                .map(|o| resolve(o))
+                .collect::<Result<_, _>>()?,
+            by,
+        },
         ClientAction::Flip { object } => Action::Flip {
             object: resolve(&object)?,
         },
@@ -1098,6 +1105,7 @@ fn view(game: &Game, seat: Option<&str>) -> Update {
         rolling: Some(rolling),
         poses: Some(poses),
         objects: Some(room.view(seat)),
+        changed: None,
         panels: Some(panels),
         log: Some(LogChange {
             keep: 0,
@@ -1136,7 +1144,13 @@ fn changes(sent: Option<&Update>, full: &Update) -> Option<Update> {
         any = true;
     }
     if full.objects != sent.objects {
-        update.objects.clone_from(&full.objects);
+        update.changed = match (&sent.objects, &full.objects) {
+            (Some(old), Some(new)) => ObjectsChange::between(old, new),
+            _ => None,
+        };
+        if update.changed.is_none() {
+            update.objects.clone_from(&full.objects);
+        }
         any = true;
     }
     if full.panels != sent.panels {

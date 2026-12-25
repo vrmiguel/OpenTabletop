@@ -108,6 +108,7 @@ export function drawTable(scene: THREE.Scene, layout: Layout): TableArt {
   for (const [id, zone] of Object.entries(manifest.zones)) {
     switch (zone.kind) {
       case "grid": {
+        if (zone.unmarked) break;
         if (zone.upright) {
           // The outlines of the cells standing in the wall.
           const points: number[] = [];

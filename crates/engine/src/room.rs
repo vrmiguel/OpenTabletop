@@ -480,6 +480,32 @@ impl Room {
                     }
                 }
             }
+            Action::Shift { objects, by } => {
+                let mut grid = None;
+                for (i, object) in objects.iter().enumerate() {
+                    let Some(Location::Cell { zone, cell }) = table.location_of(*object) else {
+                        return no("Only things on a grid can be moved together.");
+                    };
+                    if table.is_fixed(*object) {
+                        return no("That can't be picked up.");
+                    }
+                    if objects[..i].contains(object) || grid.get_or_insert(zone.clone()) != &zone {
+                        return no("Only things on one grid can be moved together.");
+                    }
+                    let Some(Zone::Grid(g)) = self.manifest.zones.get(&zone) else {
+                        unreachable!("only grids have cells");
+                    };
+                    if g.arranged_by.as_deref() != Some(seat) {
+                        return no("Those aren't yours to arrange.");
+                    }
+                    if !g.usable(cell.shifted(*by)) {
+                        return no("There's no room for them there.");
+                    }
+                }
+                if grid.is_none() {
+                    return no("Only things on a grid can be moved together.");
+                }
+            }
             Action::Roll { dice } => {
                 if dice.is_empty() || !dice.iter().all(|&d| table.die_sides(d).is_some()) {
                     return no("Only dice can be rolled.");
@@ -568,6 +594,14 @@ impl Room {
                     Some(Pending::Move { object, to }),
                 )
             }
+            Action::Shift { objects, by } => (
+                Intent::Shift {
+                    seat: seat.clone(),
+                    objects: objects.clone(),
+                    by,
+                },
+                Some(Pending::Shift { objects, by }),
+            ),
             Action::Flip { object } => (
                 Intent::Flip {
                     seat: seat.clone(),

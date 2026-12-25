@@ -38,6 +38,9 @@ pub struct SeatDef {
     pub name: String,
     pub color: String,
     pub side: f64,
+    /// The zone its camera starts on. Only the client cares.
+    #[serde(default)]
+    pub focus: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -183,6 +186,7 @@ pub enum Zone {
 }
 
 #[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct GridZone {
     pub at: [f64; 2],
     #[serde(default)]
@@ -216,6 +220,12 @@ pub struct GridZone {
     /// from. Like `upright`, only the client's business.
     #[serde(default)]
     pub drop: Option<IndexMap<String, String>>,
+    /// Its cells aren't drawn. Only the client cares.
+    #[serde(default)]
+    pub unmarked: bool,
+    /// The seat that may move several things on it together.
+    #[serde(default)]
+    pub arranged_by: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -277,6 +287,9 @@ pub struct AreaZone {
     /// Not outlined or named on the table; only the client cares.
     #[serde(default)]
     pub unmarked: bool,
+    /// Its things lie about in a heap; only the client cares.
+    #[serde(default)]
+    pub scatter: bool,
     #[serde(default)]
     pub visibility: Visibility,
 }
@@ -360,6 +373,14 @@ impl Manifest {
             if self.seats[..i].iter().any(|t| t.id == s.id) {
                 return fail(format!("seat {:?} is declared twice", s.id));
             }
+            if let Some(focus) = &s.focus
+                && !matches!(self.zones.get(focus), Some(z) if !matches!(z, Zone::Hand(_)))
+            {
+                return fail(format!(
+                    "seat {:?}: its camera starts on {focus:?}, which isn't a place on the table",
+                    s.id
+                ));
+            }
         }
         for (id, p) in &self.prototypes {
             if let Some(sides) = p.die_sides()
@@ -411,6 +432,18 @@ impl Manifest {
                                     "grid {id:?}: what {seat:?} drops comes from {from:?}, which isn't an area or a pile"
                                 ));
                             }
+                        }
+                    }
+                    if let Some(seat) = &g.arranged_by {
+                        if !self.seats.iter().any(|s| s.id == *seat) {
+                            return fail(format!(
+                                "grid {id:?}: {seat:?} arranges it, but isn't a seat"
+                            ));
+                        }
+                        if g.upright || g.shape == GridShape::Hex || g.capacity() > 1 {
+                            return fail(format!(
+                                "grid {id:?}: a grid to arrange is flat, with square cells, one object each"
+                            ));
                         }
                     }
                     if let Some(mask) = &g.mask {
@@ -485,6 +518,8 @@ mod tests {
             drop: None,
             share: false,
             routes: Vec::new(),
+            unmarked: false,
+            arranged_by: None,
         }
     }
 
@@ -539,6 +574,37 @@ mod tests {
         assert!(with(true, serde_json::json!({"b": "discs"})).is_err());
         assert!(with(true, serde_json::json!({"a": "wall"})).is_err());
         assert!(with(true, serde_json::json!({"a": "nowhere"})).is_err());
+    }
+
+    #[test]
+    fn a_grid_to_arrange_is_a_seats_and_flat_and_a_camera_starts_on_the_table() {
+        let with = |focus: &str, extra: serde_json::Value| {
+            let mut mat =
+                serde_json::json!({"kind": "grid", "at": [0, 0], "cols": 7, "rows": 6, "cell": 5});
+            mat.as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().unwrap().clone());
+            Manifest::from_value(serde_json::json!({
+                "id": "test", "name": "Test", "version": "0.1.0", "sdk": 0,
+                "seats": [{"id": "a", "name": "A", "color": "#000", "side": 0, "focus": focus}],
+                "assets": {}, "prototypes": {},
+                "zones": {"mat": mat, "hand": {"kind": "hand", "owner": "a"}},
+            }))
+        };
+        let ok = with("mat", serde_json::json!({"arrangedBy": "a"})).unwrap();
+        assert_eq!(ok.seats[0].focus.as_deref(), Some("mat"));
+        assert!(matches!(&ok.zones["mat"], Zone::Grid(g) if g.arranged_by.as_deref() == Some("a")));
+        assert!(with("mat", serde_json::json!({"arrangedBy": "b"})).is_err());
+        assert!(
+            with(
+                "mat",
+                serde_json::json!({"arrangedBy": "a", "shape": "hex"})
+            )
+            .is_err()
+        );
+        assert!(with("mat", serde_json::json!({"arrangedBy": "a", "capacity": 2})).is_err());
+        assert!(with("hand", serde_json::json!({})).is_err());
+        assert!(with("nowhere", serde_json::json!({})).is_err());
     }
 
     #[test]

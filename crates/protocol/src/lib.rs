@@ -12,10 +12,10 @@
 //! [`ClientAction`]s name. TypeScript gets these types in `sdk/client/protocol.ts`,
 //! next to the SDK's own (`Location`, `Panel`, `Manifest`, ...).
 
-pub use opentabletop_engine::{ClientObject, GameRecord, GameResult, Location, Panel};
+pub use opentabletop_engine::{Cell, ClientObject, GameRecord, GameResult, Location, Panel};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 /// A member's number in a room, from 1.
@@ -200,6 +200,13 @@ pub enum ClientAction {
         #[cfg_attr(feature = "ts", ts(optional))]
         turn: Option<f32>,
     },
+    /// Move these, all on one grid that's this player's to arrange, by so many
+    /// columns and rows.
+    Shift {
+        objects: Vec<String>,
+        #[cfg_attr(feature = "ts", ts(type = "Cell"))]
+        by: Cell,
+    },
     Flip {
         object: String,
     },
@@ -309,10 +316,15 @@ pub struct Update {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional, type = "Record<string, Pose>"))]
     pub poses: Option<BTreeMap<String, Pose>>,
-    /// Every object this member knows about, in alias order.
+    /// Every object this member knows about, in alias order. Sent whole at
+    /// first, and when that's no longer than saying what changed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub objects: Option<Vec<ClientObject>>,
+    /// How the objects changed, when they aren't sent whole.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub changed: Option<ObjectsChange>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional, as = "Option<Vec<PanelTs>>"))]
     pub panels: Option<Vec<Panel>>,
@@ -360,6 +372,59 @@ pub struct Rolling {
 pub struct LogChange {
     pub keep: u32,
     pub add: Vec<String>,
+}
+
+/// How the objects changed: take the `gone` away, then for each of `now`,
+/// replace the one with its id where it is, or if there is none, put it in
+/// before the first with a greater id.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ObjectsChange {
+    pub gone: Vec<String>,
+    pub now: Vec<ClientObject>,
+}
+
+impl ObjectsChange {
+    /// What makes `new` of `old`, or `None` if sending `new` whole is better:
+    /// most of it changed, or its order did (a stack's, say).
+    pub fn between(old: &[ClientObject], new: &[ClientObject]) -> Option<ObjectsChange> {
+        let before: BTreeMap<&str, &ClientObject> =
+            old.iter().map(|o| (o.id.as_str(), o)).collect();
+        let after: BTreeSet<&str> = new.iter().map(|o| o.id.as_str()).collect();
+        let change = ObjectsChange {
+            gone: old
+                .iter()
+                .filter(|o| !after.contains(o.id.as_str()))
+                .map(|o| o.id.clone())
+                .collect(),
+            now: new
+                .iter()
+                .filter(|o| before.get(o.id.as_str()) != Some(o))
+                .cloned()
+                .collect(),
+        };
+        let shorter = change.gone.len() + change.now.len() < new.len();
+        (shorter && change.apply(old) == new).then_some(change)
+    }
+
+    /// The objects after the change.
+    pub fn apply(&self, old: &[ClientObject]) -> Vec<ClientObject> {
+        let gone: BTreeSet<&str> = self.gone.iter().map(String::as_str).collect();
+        let mut out: Vec<ClientObject> = old
+            .iter()
+            .filter(|o| !gone.contains(o.id.as_str()))
+            .cloned()
+            .collect();
+        for object in &self.now {
+            if let Some(there) = out.iter_mut().find(|o| o.id == object.id) {
+                *there = object.clone();
+            } else {
+                let at = out.iter().position(|o| o.id > object.id);
+                out.insert(at.unwrap_or(out.len()), object.clone());
+            }
+        }
+        out
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

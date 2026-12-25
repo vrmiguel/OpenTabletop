@@ -3,6 +3,7 @@
 
 import type {
   Asset,
+  Cell,
   GameRecord,
   GameResult,
   Location,
@@ -28,7 +29,7 @@ export type ClientAction = { "kind": "move", object: string, to: Location,
  * For a free spot: how it's turned, in degrees clockwise seen from
  * above. Missing: facing the mover.
  */
-turn?: number, } | { "kind": "flip", object: string, } | { "kind": "roll", dice: Array<string>, } | { "kind": "button", button: string, };
+turn?: number, } | { "kind": "shift", objects: Array<string>, by: Cell, } | { "kind": "flip", object: string, } | { "kind": "roll", dice: Array<string>, } | { "kind": "button", button: string, };
 
 /**
  * What a client may send. Every request with an `id` is answered by a message
@@ -106,6 +107,13 @@ export type NewRoom = {
  * The game to set the room up for. Missing, the host chooses one inside.
  */
 pack?: string, nickname: string, };
+
+/**
+ * How the objects changed: take the `gone` away, then for each of `now`,
+ * replace the one with its id where it is, or if there is none, put it in
+ * before the first with a greater id.
+ */
+export type ObjectsChange = { gone: Array<string>, now: Array<ClientObject>, };
 
 /**
  * A game the server has.
@@ -277,9 +285,14 @@ rolling?: Array<Rolling>,
  */
 poses?: Record<string, Pose>, 
 /**
- * Every object this member knows about, in alias order.
+ * Every object this member knows about, in alias order. Sent whole at
+ * first, and when that's no longer than saying what changed.
  */
-objects?: Array<ClientObject>, panels?: Array<Panel>, log?: LogChange, 
+objects?: Array<ClientObject>, 
+/**
+ * How the objects changed, when they aren't sent whole.
+ */
+changed?: ObjectsChange, panels?: Array<Panel>, log?: LogChange, 
 /**
  * Who plays which seat, by nickname.
  */

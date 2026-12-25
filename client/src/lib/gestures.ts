@@ -58,6 +58,10 @@ interface Press {
   dragging: boolean;
 }
 
+/** Whether a press that went from one point to the other has moved far enough to be a drag. */
+export const dragged = (from: PointerInput, to: PointerInput) =>
+  Math.hypot(to.x - from.x, to.y - from.y) >= (from.touch ? STILL_TOUCH : STILL_MOUSE);
+
 export class Gestures {
   #press: Press | null = null;
   /** The last tap on something, for double taps. */

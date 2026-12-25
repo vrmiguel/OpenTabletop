@@ -16,6 +16,7 @@ import fourWalls from "../games/four-walls/game.ts";
 import goofspiel from "../games/goofspiel/game.ts";
 import hex from "../games/hex/game.ts";
 import hexbugs from "../games/hexbugs/game.ts";
+import looseLetters from "../games/loose-letters/game.ts";
 import ludo from "../games/ludo/game.ts";
 
 export const packs = {
@@ -32,6 +33,7 @@ export const packs = {
   goofspiel,
   hex,
   hexbugs,
+  "loose-letters": looseLetters,
   ludo,
 };
 

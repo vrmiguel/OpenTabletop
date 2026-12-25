@@ -24,7 +24,7 @@
 // Hooks must be deterministic: no Math.random (use ctx.random), no Date (use
 // ctx.now), no timers (use ctx.timer), no I/O, no console (use ctx.debug).
 
-import type { Location, Names } from "./manifest.ts";
+import type { Cell, Location, Names } from "./manifest.ts";
 import type { ObjectId, SeenTable, Table } from "./table.ts";
 import type { Panel } from "./ui.ts";
 
@@ -53,6 +53,18 @@ export interface MoveIntent<N extends Names = Names> {
   /** Where the object was. Filled in by the engine, never taken from the client. */
   readonly from: Location<N["zone"]>;
   readonly to: Location<N["zone"]>;
+}
+
+/**
+ * Several things on one grid were moved together, each by as many columns and
+ * rows. Only sent for a grid that's the player's to arrange (`arrangedBy`), and
+ * only if they all stay on it. Whether their cells are free is checked after the hook.
+ */
+export interface ShiftIntent<N extends Names = Names> {
+  readonly kind: "shift";
+  readonly seat: N["seat"];
+  readonly objects: readonly ObjectId[];
+  readonly by: Cell;
 }
 
 export interface FlipIntent<N extends Names = Names> {
@@ -94,6 +106,7 @@ export interface TimeoutIntent {
 
 export type Intent<N extends Names = Names> =
   | MoveIntent<N>
+  | ShiftIntent<N>
   | FlipIntent<N>
   | RollIntent<N>
   | SettledIntent<N>

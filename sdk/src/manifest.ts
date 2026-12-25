@@ -57,6 +57,12 @@ export interface SeatDef {
   readonly color: string;
   /** Where the seat sits, in degrees: 0 is the +Z edge ("south"), clockwise. */
   readonly side: number;
+  /**
+   * A zone to start this seat's camera on, close enough to read it, instead of on
+   * the whole table: its player's own mat, on a table with a mat for everyone.
+   * They can switch between the two. Not a hand.
+   */
+  readonly focus?: string;
 }
 
 export type Asset =
@@ -214,6 +220,15 @@ export interface GridZone extends ZoneBase {
    * Omitted: every cell is usable.
    */
   readonly mask?: readonly string[];
+  /** Its cells aren't drawn: things on it lie straight on the cloth, though they still snap to it. */
+  readonly unmarked?: boolean;
+  /**
+   * The seat whose grid this is to arrange as they like, as tiles laid out in
+   * front of them. They can draw a box around several things on it and move them
+   * together (a `shift` intent), and what they chose there goes to the next cell
+   * they click. Flat square grids only.
+   */
+  readonly arrangedBy?: string;
 }
 
 /**
@@ -262,6 +277,11 @@ export interface AreaZone extends ZoneBase {
   readonly size: Vec2;
   /** Not outlined or named on the table: the art of the board under it shows where it is. */
   readonly unmarked?: boolean;
+  /**
+   * What's in it lies about in a loose heap, every which way, instead of in
+   * rows. Shuffling it stirs the heap.
+   */
+  readonly scatter?: boolean;
   readonly visibility?: Visibility;
 }
 

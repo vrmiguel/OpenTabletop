@@ -586,3 +586,48 @@ test("an outward hand hides faces from its owner and shows faces and order to ev
   assert.equal(h.canUndo("a"), false, "drawing into an outward hand reveals");
   assert.deepEqual([h.aliasOf("b", one!), h.aliasOf("b", two!)], before, "existing aliases stay stable");
 });
+
+// ---------------------------------------------------------------- a grid to arrange
+
+test("things on a grid of one's own move together or not at all", () => {
+  const mat = <const S extends string>(seat: S, z: number) =>
+    ({ kind: "grid", at: [0, z], cols: 4, rows: 3, cell: 2, arrangedBy: seat, mask: ["xxxx", "xxxx", "xxx."] }) as const;
+  const at = (zone: string, col: number) => ({ proto: "tile", at: { zone, cell: { col, row: 0 } } });
+  const mats = defineManifest({
+    id: "org.tabletop.mats",
+    name: "Mats",
+    version: "0.0.0",
+    sdk: 0,
+    seats: [
+      { id: "a", name: "A", color: "#f00", side: 0 },
+      { id: "b", name: "B", color: "#00f", side: 180 },
+    ],
+    assets: {},
+    prototypes: { tile: { appearance: { shape: "token", diameter: 2, height: 0.5 } } },
+    zones: { "mat-a": mat("a", 10), "mat-b": mat("b", -10), bag: { kind: "area", at: [0, 0], size: [5, 5] } },
+    objects: [at("mat-a", 0), at("mat-a", 1), at("mat-a", 3), at("mat-b", 0), { proto: "tile", at: { zone: "bag" } }],
+  });
+  const h = harness(defineGame(mats));
+  const [left, right, apart, theirs, bagged] = h.table.objects().map((o) => o.id) as [ObjectId, ObjectId, ObjectId, ObjectId, ObjectId];
+  const shift = (seat: "a" | "b", objects: ObjectId[], col: number, row: number) => reason(h.act({ kind: "shift", seat, objects, by: { col, row } }));
+  const cells = () =>
+    [left, right, apart].map((id) => {
+      const { location } = h.table.object(id)!;
+      return "cell" in location ? `${location.cell.col},${location.cell.row}` : "off";
+    });
+
+  assert.equal(shift("a", [left, right], 1, 0), "", "each may take the place another of them leaves");
+  assert.deepEqual(cells(), ["1,0", "2,0", "3,0"]);
+  assert.match(shift("a", [left, right], 1, 0), /square is full/, "not onto one that stays");
+  assert.deepEqual(cells(), ["1,0", "2,0", "3,0"]);
+  assert.equal(shift("a", [left, right], -1, 0), "");
+
+  assert.match(shift("a", [left, right], -1, 0), /no room for them/);
+  assert.match(shift("a", [apart], 0, 2), /no room for them/, "a masked cell");
+  assert.match(shift("b", [left], 0, 1), /aren't yours/);
+  assert.match(shift("a", [left, theirs], 0, 1), /one grid/);
+  assert.match(shift("a", [left, left], 0, 1), /one grid/);
+  assert.match(shift("a", [left, bagged], 0, 1), /on a grid/);
+  assert.match(shift("a", [], 0, 1), /on a grid/);
+  assert.deepEqual(cells(), ["0,0", "1,0", "3,0"]);
+});

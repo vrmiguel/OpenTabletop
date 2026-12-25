@@ -812,7 +812,9 @@ impl RoomTask {
             .values()
             .filter_map(|m| Some((m.seat.clone()?, m.nickname.clone())))
             .collect();
-        if (seated.len() as u32) < pack.info.min_players.max(1) {
+        // Computers play with people, not on their own.
+        let someone = self.people().any(|(_, m)| m.seat.is_some());
+        if !someone || (seated.len() as u32) < pack.info.min_players {
             return Err(Refusal::NotEnoughPlayers);
         }
         let broken = |e: &dyn std::fmt::Display| Refusal::Broken {

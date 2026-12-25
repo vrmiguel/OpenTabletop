@@ -923,11 +923,16 @@ async fn a_room_with_only_computers_left_closes_and_never_makes_one_the_host() {
         computers.map(|m| m.nickname.clone()).collect()
     };
     assert_eq!(names(&room[0]), ["Computer", "Computer 2"]);
-    // Both sides computers, everyone else watching.
+    // Someone has to play: two computers don't on their own, not even for another game.
+    assert_eq!(room[0].start().await, Err(Refusal::NotEnoughPlayers));
+    assert_eq!(room[0].set_computer("red", false).await, Ok(()));
+    assert_eq!(room[0].sit(Some("red")).await, Ok(()));
     assert_eq!(room[0].start().await, Ok(()));
-    room[1]
-        .until(|c| c.stage == Some(Stage::Finished) && c.game.is_some())
-        .await;
+    assert_eq!(room[0].end_game().await, Ok(()));
+    assert_eq!(room[0].sit(None).await, Ok(()));
+    assert_eq!(room[0].set_computer("red", true).await, Ok(()));
+    assert_eq!(room[0].start().await, Err(Refusal::NotEnoughPlayers));
+
     room[0].send(&ClientMessage::Leave).await;
     let ben = room[1].joined.you;
     room[1].until(|c| c.host == ben).await;
@@ -937,11 +942,15 @@ async fn a_room_with_only_computers_left_closes_and_never_makes_one_the_host() {
     assert_eq!(server.peek(&code).await.0, 404);
 }
 
-/// A pack for two with two tokens on the left, two in A's hand, a die, and these rules.
+/// A pack for two or three with two tokens on the left, two in A's hand, a die, and these rules.
 fn small_pack(rules: &str) -> String {
     let manifest = r##"{
-      id: "org.tabletop.small", name: "Small", version: "0.0.0", sdk: 0,
-      seats: [{ id: "a", name: "A", color: "#f00", side: 0 }, { id: "b", name: "B", color: "#00f", side: 180 }],
+      id: "org.tabletop.small", name: "Small", version: "0.0.0", sdk: 0, minPlayers: 2,
+      seats: [
+        { id: "a", name: "A", color: "#f00", side: 0 },
+        { id: "b", name: "B", color: "#00f", side: 180 },
+        { id: "c", name: "C", color: "#0f0", side: 90 },
+      ],
       assets: {},
       prototypes: {
         token: { appearance: { shape: "token", diameter: 2, height: 0.5 } },
@@ -964,8 +973,8 @@ fn small_pack(rules: &str) -> String {
     format!("var pack = {{ default: {{ manifest: {manifest}, rules: {rules} }} }};")
 }
 
-/// A room for a small pack with these rules, with Ana the host and computers in
-/// these seats. They wait this long before they move.
+/// A room for a small pack with these rules, with Ana the host, in seat C, and
+/// computers in these seats. They wait this long before they move.
 async fn with_computers(rules: &str, wait_ms: u64, seats: &[&str]) -> (TestServer, Client) {
     let settings = Settings {
         computers_wait: Duration::from_millis(wait_ms),
@@ -976,6 +985,7 @@ async fn with_computers(rules: &str, wait_ms: u64, seats: &[&str]) -> (TestServe
     for seat in seats {
         assert_eq!(ana.set_computer(seat, true).await, Ok(()));
     }
+    assert_eq!(ana.sit(Some("c")).await, Ok(()));
     (server, ana)
 }
 
@@ -1208,6 +1218,7 @@ async fn computers_and_seats_nobody_holds_swap_too_when_time_ends_a_game() {
     let (server, mut ana) = with_computers(rules, 20, &["b"]).await;
     let ben = server.join(&ana.joined.code, "Ben").await.unwrap();
     let mut ben = Client::connect(&server, ben).await;
+    assert_eq!(ana.sit(None).await, Ok(()));
     assert_eq!(ben.sit(Some("a")).await, Ok(()));
     assert_eq!(ana.start().await, Ok(()));
     // Ben goes; his seat goes on without him, and Ana takes it where it is.

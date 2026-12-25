@@ -180,6 +180,34 @@ test.describe("on a phone", () => {
     await expect(blue!.page.getByRole("heading", { name: "You won!" })).toBeVisible();
   });
 
+  test("computers don't play on their own: someone has to take a side", async ({ table }) => {
+    const [ana] = await table.sitDown("Four in a Row", 1, { start: false, phone: true });
+    const start = ana!.button("Start the game");
+    await ana!.button("Add computer as Yellow").click();
+    await expect(start).toBeEnabled();
+    await ana!.button("Spectate instead").click();
+    await expect(ana!.page.getByText("Waiting for 1 more player.")).toBeVisible();
+    await ana!.button("Add computer as Red").click();
+    await expect(ana!.page.getByText("At least one person has to play.")).toBeVisible();
+    await expect(start).toBeDisabled();
+    await ana!.button("Remove Computer 2 from Red").click();
+    await ana!.button("Play as Red").click();
+    await expect(start).toBeEnabled();
+  });
+
+  test("playing again without enough players opens the room, which says what's missing", async ({ table }) => {
+    const [host, ben] = await table.sitDown("Chess", 2, { phone: true });
+    await host!.confirm("Resign", "Yes, resign");
+    await ben!.button("Sides").click();
+    await ben!.button("Spectate instead").click();
+    await expect(ben!.button("Play as Black")).toBeVisible();
+    await host!.button("Play again").click();
+    await expect(host!.page.getByText("Waiting for 1 more player.")).toBeVisible();
+    await ben!.button("Play as Black").click();
+    await host!.page.locator(".lobby").getByRole("button", { name: "Play again" }).click();
+    await expect(host!.page.locator(".status.mine")).toBeVisible();
+  });
+
   test("in the room, the players line up, and no button covers a side's name", async ({ table }) => {
     const [ana] = await table.sitDown("Arcana", 2, { start: false, phone: true });
     await ana!.button("Add computer as Player 3").click();

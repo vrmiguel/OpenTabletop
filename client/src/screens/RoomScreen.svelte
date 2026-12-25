@@ -244,7 +244,7 @@
           <p class="muted">{result.reason}</p>
         </div>
         {#if room.isHost}
-          <button class="btn primary" onclick={() => room.start()}>Play again</button>
+          <button class="btn primary" onclick={() => (room.lacks ? (lobbyOpen = true) : void room.start())}>Play again</button>
         {/if}
       </div>
     {/if}

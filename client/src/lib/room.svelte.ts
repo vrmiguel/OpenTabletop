@@ -114,6 +114,15 @@ export class Room {
     return this.members.find((m) => m.id === this.you);
   }
 
+  /** What the room is short of to start a game; `null` if nothing. */
+  get lacks(): string | null {
+    if (!this.manifest) return "Choose a game first.";
+    const players = this.members.filter((m) => m.seat);
+    const missing = (this.manifest.minPlayers ?? this.manifest.seats.length) - players.length;
+    if (missing > 0) return `Waiting for ${missing} more ${missing === 1 ? "player" : "players"}.`;
+    return players.some((m) => !m.computer) ? null : "At least one person has to play.";
+  }
+
   get isHost(): boolean {
     return this.host === this.you;
   }

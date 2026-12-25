@@ -468,6 +468,7 @@ pub enum Refusal {
     SeatTaken,
     /// The server has no game by that id.
     NoSuchPack,
+    /// Too few for the game, or only computers: someone has to play.
     NotEnoughPlayers,
     /// The request names a game that has ended.
     StaleGame,

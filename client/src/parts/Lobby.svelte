@@ -14,10 +14,8 @@
   const people = $derived(room.members.filter((m) => !m.computer));
   const spectators = $derived(room.members.filter((m) => !m.seat));
   const taken = $derived(room.members.filter((m) => m.seat).length);
-  const minPlayers = $derived(manifest ? (manifest.minPlayers ?? manifest.seats.length) : 0);
   const hostName = $derived(room.members.find((m) => m.id === room.host)?.nickname ?? "the host");
   const options = $derived(Object.entries(manifest?.options ?? {}));
-  const missing = $derived(Math.max(0, minPlayers - taken));
 
   /** The host looking for another game, with one chosen already. */
   let picking = $state(false);
@@ -211,9 +209,9 @@
     <footer>
       {#if room.isHost}
         <p class="muted">
-          {#if missing}Waiting for {missing} more {missing === 1 ? "player" : "players"}.{:else}Everyone's ready when you are.{/if}
+          {room.lacks ?? "Everyone's ready when you are."}
         </p>
-        <button class="btn primary big" disabled={missing > 0} onclick={start}>
+        <button class="btn primary big" disabled={room.lacks !== null} onclick={start}>
           {room.stage === "finished" ? "Play again" : "Start the game"}
         </button>
       {:else}

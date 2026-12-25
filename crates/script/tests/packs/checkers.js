@@ -44,7 +44,7 @@ var pack = (() => {
   var LEVELS = {
     easy: { ahead: 1, positions: 500, slips: 25 },
     medium: { ahead: 3, positions: 1e3, slips: 0 },
-    hard: { ahead: 30, positions: 2500, slips: 0 }
+    hard: { ahead: 30, positions: 1200, slips: 0 }
   };
   var named = (squares2, side) => squares2.filter((_, i) => (i + Math.floor(i / SIZE)) % 2 === 0).map((v) => "RrobB"[v + 2]).join("") + (side === 1 ? "b" : "r");
   var WIDE = SIZE + 2;

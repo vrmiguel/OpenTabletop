@@ -29,7 +29,7 @@ interface Thinking {
 export const LEVELS: Record<Level, Thinking> = {
   easy: { ahead: 1, positions: 500, slips: 25 },
   medium: { ahead: 3, positions: 1_000, slips: 0 },
-  hard: { ahead: 30, positions: 2_500, slips: 0 },
+  hard: { ahead: 30, positions: 1_200, slips: 0 },
 };
 
 /** A position and whose turn it is, in a few letters: the same for two that are the same. */

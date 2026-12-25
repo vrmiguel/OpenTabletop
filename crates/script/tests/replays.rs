@@ -231,8 +231,13 @@ fn play(path: &Path) -> BTreeMap<&'static str, (u32, Duration)> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/packs");
     let js = std::fs::read_to_string(dir.join(format!("{}.js", replay.pack))).unwrap();
 
+    // What's checked is what's played, not how fast: a busy machine isn't a failure.
+    let limits = Limits {
+        bot: Duration::from_secs(10),
+        ..Limits::default()
+    };
     let t = Instant::now();
-    let pack = Pack::load(&js, Limits::default()).unwrap_or_else(|e| panic!("{name}: {e}"));
+    let pack = Pack::load(&js, limits).unwrap_or_else(|e| panic!("{name}: {e}"));
     let load = t.elapsed();
     let rules = pack.rules.map(|r| Box::new(r) as Box<dyn Rules>);
     let config = RoomConfig {

@@ -1,0 +1,197 @@
+{
+  "id": "org.tabletop.hex",
+  "name": "Hex",
+  "about": "Invented by Piet Hein in 1942, and again by John Nash a few years later.",
+  "version": "0.1.0",
+  "sdk": 0,
+  "seats": [
+    {
+      "id": "red",
+      "name": "Red",
+      "color": "#d23a32",
+      "side": 0
+    },
+    {
+      "id": "blue",
+      "name": "Blue",
+      "color": "#2f6fd0",
+      "side": 180
+    }
+  ],
+  "table": {
+    "size": [
+      66,
+      50
+    ]
+  },
+  "assets": {
+    "cover": {
+      "kind": "image",
+      "path": "cover.webp"
+    },
+    "board": {
+      "kind": "image",
+      "path": "board.svg"
+    },
+    "red": {
+      "kind": "image",
+      "path": "red.svg"
+    },
+    "red-last": {
+      "kind": "image",
+      "path": "red-last.svg"
+    },
+    "red-won": {
+      "kind": "image",
+      "path": "red-won.svg"
+    },
+    "blue": {
+      "kind": "image",
+      "path": "blue.svg"
+    },
+    "blue-last": {
+      "kind": "image",
+      "path": "blue-last.svg"
+    },
+    "blue-won": {
+      "kind": "image",
+      "path": "blue-won.svg"
+    }
+  },
+  "prototypes": {
+    "board": {
+      "appearance": {
+        "shape": "board",
+        "size": [
+          56,
+          36
+        ],
+        "thickness": 1,
+        "image": "board"
+      },
+      "fixed": true
+    },
+    "red-stone": {
+      "appearance": {
+        "shape": "token",
+        "diameter": 3.19,
+        "height": 0.8,
+        "sides": 6,
+        "color": "#d23a32",
+        "image": "red"
+      },
+      "states": {
+        "stone": {},
+        "last": {
+          "image": "red-last"
+        },
+        "won": {
+          "image": "red-won"
+        }
+      },
+      "ready": true,
+      "physics": false
+    },
+    "blue-stone": {
+      "appearance": {
+        "shape": "token",
+        "diameter": 3.19,
+        "height": 0.8,
+        "sides": 6,
+        "color": "#2f6fd0",
+        "image": "blue"
+      },
+      "states": {
+        "stone": {},
+        "last": {
+          "image": "blue-last"
+        },
+        "won": {
+          "image": "blue-won"
+        }
+      },
+      "ready": true,
+      "physics": false
+    }
+  },
+  "zones": {
+    "board": {
+      "kind": "grid",
+      "shape": "hex",
+      "at": [
+        0.75,
+        0
+      ],
+      "cols": 16,
+      "rows": 11,
+      "cell": 3,
+      "mask": [
+        ".....xxxxxxxxxxx",
+        "....xxxxxxxxxxx.",
+        "....xxxxxxxxxxx.",
+        "...xxxxxxxxxxx..",
+        "...xxxxxxxxxxx..",
+        "..xxxxxxxxxxx...",
+        "..xxxxxxxxxxx...",
+        ".xxxxxxxxxxx....",
+        ".xxxxxxxxxxx....",
+        "xxxxxxxxxxx.....",
+        "xxxxxxxxxxx....."
+      ]
+    },
+    "red-stones": {
+      "kind": "area",
+      "at": [
+        0,
+        22
+      ],
+      "size": [
+        42,
+        5
+      ]
+    },
+    "blue-stones": {
+      "kind": "area",
+      "at": [
+        0,
+        -22
+      ],
+      "size": [
+        42,
+        5
+      ],
+      "rotation": 180
+    }
+  },
+  "objects": [
+    {
+      "proto": "board",
+      "at": {
+        "free": [
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  ],
+  "options": {
+    "swap": {
+      "label": "Swap rule",
+      "choices": [
+        "on",
+        "off"
+      ],
+      "default": "on"
+    },
+    "level": {
+      "label": "How well the computer plays",
+      "choices": [
+        "easy",
+        "medium",
+        "hard"
+      ],
+      "default": "medium"
+    }
+  }
+}

@@ -151,6 +151,17 @@ test("objects in an area stay inside it", () => {
   assert.ok(b > a);
 });
 
+test("a second layer in an area stands on the first, however few are in it", () => {
+  const layout = new Layout(manifest("hex"));
+  const stone = layout.manifest.prototypes["red-stone"]!.appearance;
+  // Ten to a layer: the eleventh is on the first, not over the middle.
+  const [x0, y0, z0] = layout.areaSpot("red-stones", 0, stone, 11);
+  const [x1, y1, z1] = layout.areaSpot("red-stones", 10, stone, 11);
+  near(x1, x0);
+  near(z1, z0);
+  near(y1 - y0, 0.8);
+});
+
 test("a backgammon point lines its checkers up away from the middle", () => {
   const m = manifest("backgammon");
   const layout = new Layout(m);

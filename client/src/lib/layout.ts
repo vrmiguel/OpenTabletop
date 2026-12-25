@@ -280,11 +280,10 @@ export class Layout {
     return [x, this.floor(x, z) + (index + 0.5) * thickness(a), z];
   }
 
-  /** Where the `index`th of `count` objects in an area goes: rows, from its far left. */
   /**
    * The `index`th of `count` objects in an area: in rows from its middle out,
    * so that a pair of dice sits in the middle of the tray. A full area starts
-   * another layer.
+   * another layer, from its far left, each thing on top of one below.
    */
   areaSpot(zoneId: string, index: number, a: Appearance, count = index + 1): [number, number, number] {
     const zone = this.zone(zoneId);
@@ -297,8 +296,8 @@ export class Layout {
     const perLayer = perRow * rows;
     const layer = Math.floor(index / perLayer);
     const i = index % perLayer;
-    // How many share this layer, and this row of it.
-    const inLayer = Math.min(perLayer, Math.max(count, index + 1) - layer * perLayer);
+    // How many places this layer has, and this row of it.
+    const inLayer = layer ? perLayer : Math.min(perLayer, Math.max(count, index + 1));
     const row = Math.floor(i / perRow);
     const inRow = Math.min(perRow, inLayer - row * perRow);
     const usedRows = Math.ceil(inLayer / perRow);

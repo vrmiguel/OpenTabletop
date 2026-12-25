@@ -937,13 +937,14 @@ export class TableScene {
     this.#hooks.chosen?.({ alias, flip: shape === "card", roll: shape === "die" });
   }
 
-  /** Something of the viewer's that the pack has chosen for them, waiting in an area. */
+  /** Something of the viewer's that the pack has chosen for them, waiting in an area: the last there, so the rest stay put. */
   #ready(): string | null {
+    let last: string | null = null;
     for (const { object } of this.#items.values()) {
       if (!object.proto || object.owner !== this.#viewer || !this.#manifest.prototypes[object.proto]?.ready) continue;
-      if ("zone" in object.location && this.#layout.zone(object.location.zone)?.kind === "area") return object.id;
+      if ("zone" in object.location && this.#layout.zone(object.location.zone)?.kind === "area") last = object.id;
     }
-    return null;
+    return last;
   }
 
   /** Chooses what's ready to be put down, if it can go anywhere and nothing else is in hand. */

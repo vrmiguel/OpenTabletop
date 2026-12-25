@@ -14,6 +14,7 @@ import fiveDice from "../games/five-dice/game.ts";
 import fourInARow from "../games/four-in-a-row/game.ts";
 import fourWalls from "../games/four-walls/game.ts";
 import goofspiel from "../games/goofspiel/game.ts";
+import hex from "../games/hex/game.ts";
 import hexbugs from "../games/hexbugs/game.ts";
 import ludo from "../games/ludo/game.ts";
 
@@ -29,6 +30,7 @@ export const packs = {
   "four-in-a-row": fourInARow,
   "four-walls": fourWalls,
   goofspiel,
+  hex,
   hexbugs,
   ludo,
 };

@@ -292,6 +292,87 @@ export const hexbugsArt = (): Record<string, string> => {
   return out;
 };
 
+// ---------------------------------------------------------------- hex
+
+const HEX_STONE: Record<"red" | "blue", [face: string, edge: string]> = {
+  red: ["#d23a32", "#96241e"],
+  blue: ["#2f6fd0", "#1c4a92"],
+};
+type HexColour = keyof typeof HEX_STONE;
+
+/**
+ * The board, 56 × 36 cm: a rhombus of 11 by 11 hexagons, 3 cm from centre to
+ * centre, each line half a cell further right than the one above it. Its edges are
+ * in the colour of whoever joins them, and its columns and lines named round it.
+ */
+export function hexBoard(): string {
+  const N = 11;
+  const CELL = 30;
+  const R = CELL / Math.sqrt(3);
+  const LINE = (CELL * Math.sqrt(3)) / 2;
+  const centre = (x: number, y: number) => [280 + (x + y / 2 - 7.5) * CELL, 180 + (y - 5) * LINE] as const;
+  /** A cell's corner, from the top one round clockwise. */
+  const corner = (x: number, y: number, k: number) => {
+    const [cx, cy] = centre(x, y);
+    const a = (k * Math.PI) / 3;
+    return `${(cx + R * Math.sin(a)).toFixed(1)},${(cy - R * Math.cos(a)).toFixed(1)}`;
+  };
+  const all = Array.from({ length: N }, (_, i) => i);
+  // Round the outside clockwise: the upper left corner of a1 to the upper right of k1, and so on.
+  const edges: [HexColour, string[]][] = [
+    ["red", all.flatMap((x) => [corner(x, 0, 5), corner(x, 0, 0), corner(x, 0, 1)])],
+    ["blue", all.flatMap((y) => [corner(N - 1, y, 1), corner(N - 1, y, 2)])],
+    ["red", all.map((x) => N - 1 - x).flatMap((x) => [corner(x, N - 1, 2), corner(x, N - 1, 3), corner(x, N - 1, 4)])],
+    ["blue", all.map((y) => N - 1 - y).flatMap((y) => [corner(0, y, 4), corner(0, y, 5)])],
+  ];
+  const parts = [
+    `<rect width="560" height="360" fill="${WOOD}"/>`,
+    `<rect x="7" y="7" width="546" height="346" rx="5" fill="none" stroke="#c89b3c" stroke-width="1.5"/>`,
+    ...edges.map(([colour, points]) => `<polyline points="${points.join(" ")}" fill="none" stroke="${HEX_STONE[colour][0]}" stroke-width="17" stroke-linejoin="round"/>`),
+  ];
+  for (const y of all) {
+    for (const x of all) {
+      const [cx, cy] = centre(x, y);
+      parts.push(`<polygon points="${hexPoints(cx, cy, R)}" fill="#ecdcb8" stroke="#8a6b47" stroke-width="1.4"/>`);
+    }
+  }
+  const name = (x: number, y: number, s: string) => {
+    const [cx, cy] = centre(x, y);
+    return `<text x="${cx.toFixed(1)}" y="${(cy + 4).toFixed(1)}" font-size="12" font-weight="bold" fill="#e8d3ad" text-anchor="middle" ${SERIF}>${s}</text>`;
+  };
+  for (const i of all) {
+    const letter = "abcdefghijk"[i]!;
+    parts.push(name(i + 0.55, -1.1, letter), name(i - 0.55, N + 0.1, letter), name(-1.05, i, `${i + 1}`), name(N + 0.05, i, `${i + 1}`));
+  }
+  return svg(560, 360, parts.join("\n"));
+}
+
+/** A stone's top: a bevel, and a dot if it's the last one put down; one in the winning chain has a white ring. */
+function hexStone(colour: HexColour, mark: "" | "last" | "won"): string {
+  const [face, edge] = HEX_STONE[colour];
+  const ring = (r: number, stroke: string, opacity: number, width: number) =>
+    `<polygon points="${hexPoints(100, 100, r)}" fill="none" stroke="${stroke}" stroke-opacity="${opacity}" stroke-width="${width}"/>`;
+  return svg(
+    200,
+    200,
+    `<rect width="200" height="200" fill="${face}"/>` +
+      ring(94, edge, 0.9, 9) +
+      ring(82, "#fff", 0.28, 5) +
+      (mark === "last" ? `<circle cx="100" cy="100" r="17" fill="#fff" fill-opacity="0.9"/>` : "") +
+      (mark === "won" ? ring(56, "#fff", 1, 15) : ""),
+  );
+}
+
+export const hexArt = (): Record<string, string> => {
+  const out: Record<string, string> = { "board.svg": hexBoard() };
+  for (const colour of Object.keys(HEX_STONE) as HexColour[]) {
+    out[`${colour}.svg`] = hexStone(colour, "");
+    out[`${colour}-last.svg`] = hexStone(colour, "last");
+    out[`${colour}-won.svg`] = hexStone(colour, "won");
+  }
+  return out;
+};
+
 // ---------------------------------------------------------------- four in a row
 
 const FRAME_BLUE = "#2456b0";
@@ -796,6 +877,7 @@ export function art(): Record<string, Record<string, string>> {
     chess: { "board.svg": chessBoard() },
     checkers: { "board.svg": checkersBoard() },
     backgammon: { "board.svg": backgammonBoard() },
+    hex: hexArt(),
     hexbugs: hexbugsArt(),
     "four-in-a-row": fourInARowArt(),
     "four-walls": fourWallsArt(),

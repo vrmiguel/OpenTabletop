@@ -31,6 +31,8 @@ export const scenarios: Scenario[] = [
   { name: "five-dice", pack: "five-dice", seed: 14, seats: ["p1", "p2"], steps: 200 },
   { name: "goofspiel", pack: "goofspiel", seed: 21, seats: ["p1", "p2"], steps: 200 },
   { name: "goofspiel-three-carry", pack: "goofspiel", seed: 17, options: { ties: "carries over" }, steps: 250 },
+  { name: "hex", pack: "hex", seed: 1, steps: 200 },
+  { name: "hex-no-swap", pack: "hex", seed: 2, options: { swap: "off", level: "hard" }, steps: 100 },
   { name: "hexbugs", pack: "hexbugs", seed: 3, steps: 200 },
   { name: "hexbugs-sandbox", pack: "hexbugs", seed: 7, enforce: false, steps: 40 },
   { name: "four-in-a-row", pack: "four-in-a-row", seed: 9, steps: 120 },

@@ -94,6 +94,38 @@ test("Four in a Row: four down a column wins, and the host can play again", asyn
   await expect.poll(async () => (await players[1]!.things()).filter((t) => "cell" in t.location).length).toBe(0);
 });
 
+test("Hex: a stone is at hand each turn, one click puts it down, and Blue may swap", async ({ table }) => {
+  const players = await table.sitDown("Hex");
+  const [red, blue] = players as [Player, Player];
+  /** The stones on the board, as this player sees it. */
+  const onBoard = async (p: Player) => (await p.things()).flatMap((t) => ("cell" in t.location ? [{ proto: t.proto, cell: t.location.cell }] : []));
+  /** Clicks the marker on a cell, once the player's stone is at hand and marks it. */
+  const put = async (p: Player, col: number, row: number) => {
+    const marker = async () => (await p.markers()).find((m) => "cell" in m.location && m.location.cell.col === col && m.location.cell.row === row);
+    await expect.poll(marker, { message: `a marker at ${col},${row}` }).toBeTruthy();
+    await p.settle();
+    await p.clickMarker((await marker())!);
+  };
+
+  // c5: two along from a5, which is two half cells in.
+  await put(red, 4, 6);
+  for (const p of players) await expect.poll(() => onBoard(p)).toEqual([{ proto: "red-stone", cell: { col: 4, row: 6 } }]);
+  await expect(red.button(/^Swap/)).toHaveCount(0);
+  await blue.button("Swap: take Red's stone").click();
+  // e3: the same place, seen from Blue's edges.
+  for (const p of players) await expect.poll(() => onBoard(p)).toEqual([{ proto: "blue-stone", cell: { col: 5, row: 8 } }]);
+
+  await put(red, 8, 5);
+  await expect.poll(async () => (await onBoard(blue)).length).toBe(2);
+  await expect(blue.button(/^Swap/)).toHaveCount(0);
+  await put(blue, 8, 6);
+  await expect.poll(async () => (await onBoard(red)).length).toBe(3);
+
+  await red.button("Resign").click();
+  await red.button("Yes, resign").click();
+  await expect(blue.page.getByRole("heading", { name: "You won!" })).toBeVisible();
+});
+
 test("Hexbugs", async ({ table }) => {
   const players = await table.sitDown("Hexbugs");
   await aTurnEach(players, mine);

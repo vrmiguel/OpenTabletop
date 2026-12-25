@@ -3,7 +3,11 @@
 // Rules: 8×8, play on the dark squares, black moves first. Men move and capture
 // diagonally forward; kings both ways. Captures are compulsory, and a capturing
 // piece must keep jumping while it can, except that a man crowned by a jump ends
-// the turn. A player with no legal move on their turn loses.
+// the turn. A player with no legal move on their turn loses. It's a draw when the
+// same position comes up for the third time, or after 40 moves each without a
+// capture or a man moved.
+//
+// The computer can play either side, at three levels: see think.ts.
 
 import {
   cellName,
@@ -18,8 +22,8 @@ import {
   type SeenObject,
   type SeenTable,
 } from "../../sdk/src/index.ts";
+import { SIZE, choose, named } from "./think.ts";
 
-const SIZE = 8;
 const CELL = 5;
 
 const manifest = defineManifest({
@@ -65,6 +69,9 @@ const manifest = defineManifest({
     "taken-by-red": { kind: "area", at: [-28, -10], size: [10, 20] },
   },
   objects: [{ proto: "board", at: { free: [0, 0, 0] } }],
+  options: {
+    level: { label: "How well the computer plays", choices: ["easy", "medium", "hard"], default: "medium" },
+  },
 });
 
 type N = NamesOf<typeof manifest>;
@@ -77,7 +84,12 @@ type State = {
   turn: Seat;
   /** The piece that has to keep jumping this turn, if any. */
   jumping: ObjectId | null;
+  /** The positions since the last capture or man's move, by name: none from before can come up again. */
+  history: string[];
 };
+
+/** How many moves, both sides' together, may go by without a capture or a man moved. */
+export const QUIET = 80;
 
 // ---------------------------------------------------------------- move generation
 
@@ -127,8 +139,21 @@ function targets(table: Table, state: DeepReadonly<State>, piece: Piece): Cell[]
 }
 
 function hasAnyMove(table: Table, seat: Seat): boolean {
-  const s = { turn: seat, jumping: null };
+  const s = { turn: seat, jumping: null, history: [] };
   return table.objects({ owner: seat, zone: "board" }).some((p) => targets(table, s, p).length > 0);
+}
+
+const SIDE = { black: 1, red: -1 } as const;
+
+/** What's on the board as think.ts knows it. */
+function squares(table: Table): number[] {
+  const out = new Array<number>(SIZE * SIZE).fill(0);
+  const board = table.grid("board");
+  for (const piece of table.objects({ zone: "board" })) {
+    const { col, row } = board.cellOf(piece.location)!;
+    if (piece.owner) out[col + row * SIZE] = SIDE[piece.owner] * (piece.state === "king" ? 2 : 1);
+  }
+  return out;
 }
 
 const NAME: Record<Seat, string> = { black: "Black", red: "Red" };
@@ -147,7 +172,7 @@ export default defineGame(manifest, {
       }
     }
     setActive(["black"]);
-    return { turn: "black", jumping: null };
+    return { turn: "black", jumping: null, history: [named(squares(table), SIDE.black)] };
   },
 
   handle(intent, ctx) {
@@ -188,14 +213,29 @@ export default defineGame(manifest, {
     state.turn = other(seat);
     ctx.setActive([state.turn]);
     if (!hasAnyMove(table, state.turn)) {
-      ctx.end({ winners: [seat], reason: `${NAME[state.turn]} has no legal move.`, points: { [seat]: 1 } });
+      return ctx.end({ winners: [seat], reason: `${NAME[state.turn]} has no legal move.`, points: { [seat]: 1 } });
     }
+    const now = named(squares(table), SIDE[state.turn]);
+    if (jumped || piece.state === "man") state.history = [];
+    state.history.push(now);
+    if (state.history.filter((then) => then === now).length === 3) ctx.end({ winners: [], reason: "The same position, three times." });
+    else if (state.history.length > QUIET) ctx.end({ winners: [], reason: `${QUIET / 2} moves each without a capture or a man moved.` });
   },
 
   hints(seat, object, { table, state }) {
     const piece = table.object(object);
     if (!piece || piece.owner !== seat) return [];
     return targets(table, state, piece).map((cell) => ({ zone: "board" as const, cell }));
+  },
+
+  bot(seat, { table, state, options, random }) {
+    const board = table.grid("board");
+    const jumper = table.objects({ owner: seat, zone: "board" }).find((p) => p.id === state.jumping);
+    const at = jumper ? board.cellOf(jumper.location) : null;
+    const jumping = at ? at.col + at.row * SIZE : null;
+    const { from, to } = choose(squares(table), SIDE[seat], jumping, new Set(state.history), options.level, random);
+    const cell = (square: number): Cell => ({ col: square % SIZE, row: Math.floor(square / SIZE) });
+    return { kind: "move", object: board.top(cell(from))!.id, to: { zone: "board", cell: cell(to) } };
   },
 
   status(seat, { state, result }) {

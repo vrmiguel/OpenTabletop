@@ -199,6 +199,8 @@ impl Rules for Probe {
             label: "Off".into(),
             disabled: true,
             primary: false,
+            confirm: None,
+            icon: None,
         };
         let body = vec![
             button("arm", "Arm"),

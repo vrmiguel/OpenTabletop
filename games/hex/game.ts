@@ -23,14 +23,12 @@ import {
   defineGame,
   defineManifest,
   hexNeighbours,
-  row,
   text,
   type Cell,
   type HandleCtx,
   type NamesOf,
   type Panel,
   type SeenTable,
-  type UiNode,
 } from "../../sdk/src/index.ts";
 import { SIZE, choose, opening, swaps, type Stones } from "./think.ts";
 
@@ -141,8 +139,6 @@ type State = {
   turn: Seat;
   /** Turns taken so far, a swap included. */
   turns: number;
-  /** Seats asked whether they really want to resign. */
-  resigning: Seat[];
 };
 
 const SEATS = ["red", "blue"] as const;
@@ -220,7 +216,7 @@ export default defineGame(manifest, {
       for (let i = 0; i < STONES; i++) table.spawn(`${seat}-stone`, { zone: supply(seat) }, { owner: seat, state: "stone" });
     }
     setActive(["red"]);
-    return { turn: "red", turns: 0, resigning: [] };
+    return { turn: "red", turns: 0 };
   },
 
   handle(intent, ctx) {
@@ -228,12 +224,7 @@ export default defineGame(manifest, {
     if (intent.kind === "button") {
       const { seat } = intent;
       if (intent.button === "swap") return swap(ctx);
-      state.resigning = state.resigning.filter((s) => s !== seat);
-      if (intent.button === "resign") state.resigning.push(seat);
-      if (intent.button === "resign:yes") {
-        ctx.end({ winners: [other(seat)], reason: `${NAME[seat]} resigned.`, points: { [other(seat)]: 1 } });
-      }
-      return;
+      return ctx.end({ winners: [other(seat)], reason: `${NAME[seat]} resigned.`, points: { [other(seat)]: 1 } });
     }
     if (intent.kind !== "move") return ctx.reject("Put your stones on the board.");
     const seat = state.turn;
@@ -308,13 +299,10 @@ export default defineGame(manifest, {
       },
     ];
     if (result || seat === null) return panels;
-    const actions: UiNode[] = state.resigning.includes(seat)
-      ? [text("Resign the game?", "strong"), row(button("resign:yes", "Yes, resign"), button("resign:no", "Play on"))]
-      : [
-          ...(seat === state.turn && maySwap(options, state) ? [button("swap", "Swap: take Red's stone", { primary: true })] : []),
-          button("resign", "Resign"),
-        ];
-    panels.push({ id: "actions", place: "bottom", body: actions });
+    panels.push({ id: "resign", place: "top", body: [button("resign", "Resign", { confirm: "Yes, resign", icon: "flag" })] });
+    if (seat === state.turn && maySwap(options, state)) {
+      panels.push({ id: "actions", place: "bottom", body: [button("swap", "Swap: take Red's stone", { primary: true })] });
+    }
     return panels;
   },
 });

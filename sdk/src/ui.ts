@@ -10,9 +10,20 @@
 
 export type Tone = "normal" | "muted" | "strong" | "good" | "bad";
 
+export type ButtonIcon = "flag";
+
+export interface ButtonOptions {
+  readonly disabled?: boolean;
+  readonly primary?: boolean;
+  /** For what can't be taken back: what the button says once pressed, "Yes, resign", when it takes a second press to do it. */
+  readonly confirm?: string;
+  /** Shown before the label, or in its place where there's hardly room. */
+  readonly icon?: ButtonIcon;
+}
+
 export type UiNode =
   | { readonly kind: "text"; readonly text: string; readonly tone?: Tone }
-  | { readonly kind: "button"; readonly id: string; readonly label: string; readonly disabled?: boolean; readonly primary?: boolean }
+  | ({ readonly kind: "button"; readonly id: string; readonly label: string } & ButtonOptions)
   | { readonly kind: "row"; readonly children: readonly UiNode[] }
   | {
       readonly kind: "table";
@@ -25,14 +36,19 @@ export interface Panel {
   readonly id: string;
   readonly title?: string;
   /** "modal" covers the table until the state that shows it changes. */
-  readonly place: "left" | "right" | "bottom" | "modal";
+  /**
+   * `bottom`, in the middle, is for what the player does next. `top` is a corner of
+   * the bar along the top, for buttons that are always there and seldom wanted, like
+   * resigning: only its buttons show, not its title or anything else in it.
+   */
+  readonly place: "left" | "right" | "bottom" | "top" | "modal";
   readonly body: readonly UiNode[];
 }
 
 export const text = (text: string, tone?: Tone): UiNode =>
   tone === undefined ? { kind: "text", text } : { kind: "text", text, tone };
 
-export const button = (id: string, label: string, opts: { disabled?: boolean; primary?: boolean } = {}): UiNode => ({
+export const button = (id: string, label: string, opts: ButtonOptions = {}): UiNode => ({
   kind: "button",
   id,
   label,

@@ -99,7 +99,7 @@ test("in a series, the players swap colours and the board turns round for each",
   await ana!.settle();
   expect([await whiteNear(ana!), await whiteNear(ben!)]).toEqual([true, false]);
 
-  await ben!.button("Resign").click();
+  await ben!.confirm("Resign", "Yes, resign");
   await expect(ben!.status).toHaveText("Your move");
   await expect(ana!.status).toHaveText("White to move");
   await ana!.settle();
@@ -110,7 +110,7 @@ test("in a series, the players swap colours and the board turns round for each",
   await expect(ana!.status).toHaveText("Your move");
 
   // Ana has won both.
-  await ben!.button("Resign").click();
+  await ben!.confirm("Resign", "Yes, resign");
   await expect(ana!.page.locator(".result")).toContainText("wins the series");
   await expect(ana!.page.locator(".result")).toContainText(/ 0, .* 2\./);
 });

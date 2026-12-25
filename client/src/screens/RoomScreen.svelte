@@ -4,6 +4,7 @@
   import type { Room } from "../lib/room.svelte";
   import { onlyWords } from "../lib/panels";
   import type { Panel } from "../lib/protocol";
+  import ActButton from "../parts/ActButton.svelte";
   import Fold from "../parts/Fold.svelte";
   import Lobby from "../parts/Lobby.svelte";
   import Logo from "../parts/Logo.svelte";
@@ -26,6 +27,10 @@
   // Not much wider than a table: the panels at its sides stand on it.
   const cramped = new MediaQuery("max-width: 1200px");
 
+  // Room for only so much along the top: buttons with an icon go without words there.
+  // (The same as for `.word`, below.)
+  const tight = new MediaQuery("(max-width: 1250px), (max-height: 520px)");
+
   // What's chosen on the table: a card can be flipped and a die thrown from
   // here. With the rules on, games give buttons of their own for what they allow.
   let choice = $state<Choice | null>(null);
@@ -39,6 +44,7 @@
   // A game's panels are for playing it: between games the room's card has the say.
   const panels = $derived(room.stage === "lobby" ? [] : (view?.panels ?? []));
   const place = (where: string) => panels.filter((p) => p.place === where);
+  const topButtons = $derived(place("top").flatMap((p) => p.body.flatMap((node) => (node.kind === "button" ? [node] : []))));
   /** How a side panel folds. What's only there to be read starts folded where it'd cover the table. */
   const foldOf = (panel: Panel) => ({
     name: `${room.manifest?.id}/${panel.id}`,
@@ -69,20 +75,6 @@
   $effect(() => {
     if (room.stage !== "finished") lobbyOpen = false;
   });
-
-  /** Ending a game for everyone takes two clicks. */
-  let ending = $state(false);
-  let endTimer: ReturnType<typeof setTimeout> | undefined;
-  function endGame() {
-    if (!ending) {
-      ending = true;
-      endTimer = setTimeout(() => (ending = false), 3000);
-      return;
-    }
-    clearTimeout(endTimer);
-    ending = false;
-    void room.endGame();
-  }
 
   // A notice shows for a few seconds.
   let shown = $state<string | null>(null);
@@ -159,10 +151,11 @@
           <span class="word">Undo</span>
         </button>
       {/if}
+      {#each topButtons as b (b.id)}
+        <ActButton glass small={tight.current} label={b.label} confirm={b.confirm} icon={b.icon} disabled={b.disabled} act={() => press(b.id)} />
+      {/each}
       {#if room.isHost && room.stage === "playing"}
-        <button class="btn glass" class:confirm={ending} onclick={endGame}>
-          {ending ? (narrow ? "Sure?" : "End it for everyone?") : narrow ? "End" : "End game"}
-        </button>
+        <ActButton glass small={narrow} label={narrow ? "End" : "End game"} confirm="End it for everyone?" act={() => void room.endGame()} />
       {:else if room.isHost && room.stage === "finished"}
         <button class="btn glass" onclick={() => room.endGame()}>{narrow ? "Room" : "Back to the room"}</button>
       {:else if room.stage === "finished" && !lobbyOpen}
@@ -369,10 +362,6 @@
   .status.offline {
     background: var(--red);
   }
-  .btn.glass.confirm {
-    --c: var(--red);
-    --edge: var(--red-deep);
-  }
   .actions {
     margin-left: auto;
     display: flex;
@@ -537,6 +526,11 @@
     min-width: 6rem;
   }
 
+  @media (max-width: 1250px), (max-height: 520px) {
+    .word {
+      display: none;
+    }
+  }
   @media (max-width: 900px) {
     aside {
       width: 240px;
@@ -573,12 +567,9 @@
       flex: none;
       gap: 0.3rem;
     }
-    .actions .btn {
+    .actions :global(.btn) {
       padding: 0.5rem 0.7rem;
       font-size: 0.85rem;
-    }
-    .word {
-      display: none;
     }
     .status {
       top: 3.4rem;

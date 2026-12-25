@@ -12,6 +12,12 @@ pub enum Tone {
     Bad,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ButtonIcon {
+    Flag,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum UiNode {
@@ -27,6 +33,12 @@ pub enum UiNode {
         disabled: bool,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         primary: bool,
+        /// What it says once pressed, if it takes a second press. That's between the
+        /// player and the button: only the second one gets here.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        confirm: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        icon: Option<ButtonIcon>,
     },
     Row {
         children: Vec<UiNode>,
@@ -52,6 +64,7 @@ pub enum PanelPlace {
     Left,
     Right,
     Bottom,
+    Top,
     Modal,
 }
 
@@ -77,6 +90,8 @@ pub fn button(id: impl Into<String>, label: impl Into<String>) -> UiNode {
         label: label.into(),
         disabled: false,
         primary: false,
+        confirm: None,
+        icon: None,
     }
 }
 
@@ -112,6 +127,7 @@ mod tests {
         let panels: Vec<Panel> = serde_json::from_value(json!([{
             "id": "p", "place": "bottom", "body": [
                 {"kind": "text", "text": "Hi", "tone": "muted"},
+                {"kind": "button", "id": "resign", "label": "Resign", "confirm": "Yes, resign", "icon": "flag"},
                 {"kind": "button", "id": "roll", "label": "Roll", "primary": true},
                 {"kind": "row", "children": [{"kind": "button", "id": "a", "label": "A", "disabled": true}]},
                 {"kind": "table", "rows": [["Ones", 3, {"kind": "button", "id": "score:ones", "label": "+3"}]]}
@@ -120,11 +136,20 @@ mod tests {
         .unwrap();
         assert_eq!(
             buttons_in(&panels),
-            [("roll", false), ("a", true), ("score:ones", false)]
+            [
+                ("resign", false),
+                ("roll", false),
+                ("a", true),
+                ("score:ones", false)
+            ]
         );
         let round = serde_json::to_value(&panels).unwrap();
         assert_eq!(
             round[0]["body"][1],
+            json!({"kind": "button", "id": "resign", "label": "Resign", "confirm": "Yes, resign", "icon": "flag"})
+        );
+        assert_eq!(
+            round[0]["body"][2],
             json!({"kind": "button", "id": "roll", "label": "Roll", "primary": true})
         );
     }

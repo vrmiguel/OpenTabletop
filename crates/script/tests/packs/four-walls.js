@@ -33,7 +33,6 @@ var pack = (() => {
     label,
     ...opts
   });
-  var row = (...children) => ({ kind: "row", children });
 
   // sdk/src/index.ts
   function defineManifest(manifest2) {
@@ -362,7 +361,6 @@ var pack = (() => {
       return {
         order,
         resigned: [],
-        resigning: [],
         turn: order[0],
         phase: "place",
         toPlace: [...order.slice(1), ...order.toReversed()],
@@ -381,12 +379,7 @@ var pack = (() => {
         else ctx.timer("tick", Math.min(1e3, state.deadline - ctx.now));
         return;
       }
-      if (intent.kind === "button" && intent.button.startsWith("resign")) {
-        state.resigning = state.resigning.filter((s) => s !== intent.seat);
-        if (intent.button === "resign") state.resigning.push(intent.seat);
-        else if (intent.button === "resign:yes") resign(ctx, intent.seat);
-        return;
-      }
+      if (intent.kind === "button" && intent.button === "resign") return resign(ctx, intent.seat);
       const seat = state.turn;
       if (intent.seat !== seat) return ctx.reject("It isn't your turn.");
       if (intent.kind === "button") {
@@ -478,10 +471,8 @@ var pack = (() => {
       const three = state.order.length + state.resigned.length > 2;
       const position = positionOf(table);
       const areas = areasOf(position);
-      const giveUp = [];
       if (!result && seat !== null && state.order.includes(seat)) {
-        if (state.resigning.includes(seat)) giveUp.push(text("Resign the game?", "strong"), row(button("resign:yes", "Yes, resign"), button("resign:no", "Play on")));
-        else giveUp.push(button("resign", "Resign"));
+        panels.push({ id: "resign", place: "top", body: [button("resign", "Resign", { confirm: "Yes, resign", icon: "flag" })] });
       }
       panels.push({
         id: "land",
@@ -494,8 +485,7 @@ var pack = (() => {
             // While pieces are still going down, the whole board would be the first one's.
             rows: state.order.map((s) => [NAME[s], state.phase === "place" ? 0 : landOf(areas, s).total, ...three ? [state.breaks[s] ? "ready" : "used"] : []])
           },
-          ...state.resigned.map((s) => text(`${NAME[s]} resigned.`, "muted")),
-          ...giveUp
+          ...state.resigned.map((s) => text(`${NAME[s]} resigned.`, "muted"))
         ]
       });
       if (!result && seat !== null && seat === state.turn) {

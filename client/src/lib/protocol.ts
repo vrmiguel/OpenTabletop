@@ -5,6 +5,7 @@ export type * from "../../../sdk/client/protocol.ts";
 export { CLOSE } from "../../../sdk/client/protocol.ts";
 export type {
   Appearance,
+  ButtonIcon,
   Cell,
   GameResult,
   GameRecord,

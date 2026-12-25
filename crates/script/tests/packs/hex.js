@@ -32,7 +32,6 @@ var pack = (() => {
     label,
     ...opts
   });
-  var row = (...children) => ({ kind: "row", children });
 
   // sdk/src/index.ts
   function defineManifest(manifest2) {
@@ -403,19 +402,14 @@ var pack = (() => {
         for (let i = 0; i < STONES; i++) table.spawn(`${seat}-stone`, { zone: supply(seat) }, { owner: seat, state: "stone" });
       }
       setActive(["red"]);
-      return { turn: "red", turns: 0, resigning: [] };
+      return { turn: "red", turns: 0 };
     },
     handle(intent, ctx) {
       const { table, state } = ctx;
       if (intent.kind === "button") {
         const { seat: seat2 } = intent;
         if (intent.button === "swap") return swap(ctx);
-        state.resigning = state.resigning.filter((s) => s !== seat2);
-        if (intent.button === "resign") state.resigning.push(seat2);
-        if (intent.button === "resign:yes") {
-          ctx.end({ winners: [other(seat2)], reason: `${NAME[seat2]} resigned.`, points: { [other(seat2)]: 1 } });
-        }
-        return;
+        return ctx.end({ winners: [other(seat2)], reason: `${NAME[seat2]} resigned.`, points: { [other(seat2)]: 1 } });
       }
       if (intent.kind !== "move") return ctx.reject("Put your stones on the board.");
       const seat = state.turn;
@@ -480,11 +474,10 @@ var pack = (() => {
         }
       ];
       if (result || seat === null) return panels;
-      const actions = state.resigning.includes(seat) ? [text("Resign the game?", "strong"), row(button("resign:yes", "Yes, resign"), button("resign:no", "Play on"))] : [
-        ...seat === state.turn && maySwap(options, state) ? [button("swap", "Swap: take Red's stone", { primary: true })] : [],
-        button("resign", "Resign")
-      ];
-      panels.push({ id: "actions", place: "bottom", body: actions });
+      panels.push({ id: "resign", place: "top", body: [button("resign", "Resign", { confirm: "Yes, resign", icon: "flag" })] });
+      if (seat === state.turn && maySwap(options, state)) {
+        panels.push({ id: "actions", place: "bottom", body: [button("swap", "Swap: take Red's stone", { primary: true })] });
+      }
       return panels;
     }
   });

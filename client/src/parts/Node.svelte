@@ -1,6 +1,7 @@
 <script lang="ts">
   // One node of a pack's panel: text, a button, a row, a table.
   import type { UiNode } from "../lib/protocol";
+  import ActButton from "./ActButton.svelte";
   import Node from "./Node.svelte";
 
   let { node, press }: { node: UiNode; press: (button: string) => void } = $props();
@@ -9,7 +10,7 @@
 {#if node.kind === "text"}
   <p class="text {node.tone ?? 'normal'}">{node.text}</p>
 {:else if node.kind === "button"}
-  <button class="btn" class:primary={node.primary} disabled={node.disabled} onclick={() => press(node.id)}>{node.label}</button>
+  <ActButton label={node.label} confirm={node.confirm} icon={node.icon} primary={node.primary} disabled={node.disabled} act={() => press(node.id)} />
 {:else if node.kind === "row"}
   <div class="row">
     {#each node.children as child, i (i)}

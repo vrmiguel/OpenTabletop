@@ -161,4 +161,22 @@ test.describe("on a phone", () => {
     await drawer.click();
     await expect(ana!.page.locator(".drawer-body")).toBeVisible();
   });
+
+  test("resigning is a small button at the top, which asks first", async ({ table }) => {
+    const [red, blue] = await table.sitDown("Hex", 2, { phone: true });
+    const resign = red!.page.locator(".top").getByRole("button", { name: "Resign", exact: true });
+    const sure = red!.button("Yes, resign");
+    const box = (await resign.boundingBox())!;
+    expect(box.width, "just the icon").toBeLessThan(50);
+
+    // Tapped by accident, even twice at once, it only asks, and then it stops asking.
+    await resign.dblclick();
+    await expect(sure).toHaveText("Sure?");
+    await expect(sure).toHaveCSS("background-color", "rgb(200, 55, 59)");
+    await expect(resign).toBeVisible({ timeout: 6000 });
+    await expect(blue!.page.locator(".result")).toHaveCount(0);
+
+    await red!.confirm("Resign", "Yes, resign");
+    await expect(blue!.page.getByRole("heading", { name: "You won!" })).toBeVisible();
+  });
 });

@@ -38,6 +38,14 @@ export class Player {
     return this.page.getByRole("button", { name, exact: typeof name === "string" });
   }
 
+  /** Presses a button that asks first, and again once a second press counts. */
+  async confirm(name: string, yes: string): Promise<void> {
+    await this.button(name).click();
+    await expect(this.button(yes)).toBeVisible();
+    await this.page.waitForTimeout(500);
+    await this.button(yes).click();
+  }
+
   async myTurn(): Promise<boolean> {
     return (await this.page.locator(".status.mine").count()) > 0;
   }

@@ -472,19 +472,12 @@ test("whenever time runs out, the random wall is beside the piece that moved, wh
 
 // ---------------------------------------------------------------- resigning
 
-const resign = (h: H, seat: Seat) => {
-  ok(h.press(seat, "resign"));
-  ok(h.press(seat, "resign:yes"));
-};
+const resign = (h: H, seat: Seat) => ok(h.press(seat, "resign"));
 
-test("two players: either may resign in anyone's turn, having been asked, and the other wins", () => {
+test("two players: either may resign in anyone's turn, and the other wins", () => {
   for (const seat of ["red", "blue"] as const) {
     const h = newGame();
     placeAll(h);
-    assert.equal(h.press(seat, "resign:yes").ok, false, "it asks first");
-    ok(h.press(seat, "resign"));
-    ok(h.press(seat, "resign:no"));
-    assert.equal(h.result, null);
     resign(h, seat);
     const winner = seat === "red" ? "blue" : "red";
     const name = seat === "red" ? "Red" : "Blue";

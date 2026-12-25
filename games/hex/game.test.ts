@@ -121,17 +121,14 @@ test("blue needn't swap, and can't when it's off", () => {
   assert.equal(off.press("blue", "swap").ok, false);
 });
 
-test("resigning asks first, and gives the other side the game", () => {
-  const h = fresh();
-  play(h, "f6");
-  assert.equal(h.press("red", "resign:yes").ok, false, "not asked yet");
-  assert.ok(h.press("red", "resign").ok);
-  assert.ok(h.press("red", "resign:no").ok);
-  assert.equal(h.result?.winners, undefined);
-  h.press("red", "resign");
-  assert.ok(h.press("red", "resign:yes").ok);
-  assert.deepEqual(h.result?.winners, ["blue"]);
-  assert.equal(h.result?.reason, "Red resigned.");
+test("either may resign, in anyone's turn, and the other side wins", () => {
+  for (const [seat, winner, name] of [["red", "blue", "Red"], ["blue", "red", "Blue"]] as const) {
+    const h = fresh();
+    play(h, "f6");
+    assert.ok(h.press(seat, "resign").ok);
+    assert.deepEqual(h.result?.winners, [winner]);
+    assert.equal(h.result?.reason, `${name} resigned.`);
+  }
 });
 
 test("a stone can be taken back until the other side answers", () => {

@@ -121,8 +121,7 @@ test("Hex: a stone is at hand each turn, one click puts it down, and Blue may sw
   await put(blue, 8, 6);
   await expect.poll(async () => (await onBoard(red)).length).toBe(3);
 
-  await red.button("Resign").click();
-  await red.button("Yes, resign").click();
+  await red.confirm("Resign", "Yes, resign");
   await expect(blue.page.getByRole("heading", { name: "You won!" })).toBeVisible();
 });
 
@@ -199,8 +198,7 @@ test("Four Walls: place, move and build, by dragging and by clicking", async ({ 
   await first.settle();
   await first.page.screenshot({ path: info.outputPath("two.png") });
   // Giving up asks first, and can be done in anyone's turn.
-  await second.button("Resign").click();
-  await second.button("Yes, resign").click();
+  await second.confirm("Resign", "Yes, resign");
   await expect(first.page.locator(".result")).toContainText(/You won!.* resigned\./s);
 });
 

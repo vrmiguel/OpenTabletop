@@ -523,10 +523,11 @@ export default defineGame(manifest, {
     if (info.length) panels.push({ id: "info", place: "left", body: info });
     if (result || seat === null) return panels;
 
-    const actions: UiNode[] = [button("resign", "Resign")];
+    panels.push({ id: "resign", place: "top", body: [button("resign", "Resign", { confirm: "Yes, resign", icon: "flag" })] });
+    const actions: UiNode[] = [];
     if (state.drawOffer === null) actions.push(button("offer-draw", "Offer a draw"));
     if (seat === state.turn && canClaim(state)) actions.push(button("claim-draw", "Claim a draw", { primary: true }));
-    panels.push({ id: "actions", place: "bottom", body: actions });
+    if (actions.length) panels.push({ id: "actions", place: "bottom", body: actions });
 
     if (seat === state.turn && state.promoting) {
       panels.push({

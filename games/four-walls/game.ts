@@ -34,7 +34,6 @@ import {
   button,
   defineGame,
   defineManifest,
-  row,
   sameCell,
   text,
   type AreaZone,
@@ -144,8 +143,6 @@ export type State = {
   order: Seat[];
   /** Those who have resigned. */
   resigned: Seat[];
-  /** Those who have pressed "Resign", and are asked whether they mean it. */
-  resigning: Seat[];
   turn: Seat;
   /**
    * What `turn` is to do. "choose": a ○ moved to where either of two walls could
@@ -502,7 +499,6 @@ export default defineGame(manifest, {
     return {
       order,
       resigned: [],
-      resigning: [],
       turn: order[0]!,
       phase: "place",
       toPlace: [...order.slice(1), ...order.toReversed()],
@@ -523,12 +519,7 @@ export default defineGame(manifest, {
       return;
     }
     // At any time, in anyone's turn.
-    if (intent.kind === "button" && intent.button.startsWith("resign")) {
-      state.resigning = state.resigning.filter((s) => s !== intent.seat);
-      if (intent.button === "resign") state.resigning.push(intent.seat);
-      else if (intent.button === "resign:yes") resign(ctx, intent.seat);
-      return;
-    }
+    if (intent.kind === "button" && intent.button === "resign") return resign(ctx, intent.seat);
     const seat = state.turn;
     if (intent.seat !== seat) return ctx.reject("It isn't your turn.");
 
@@ -631,10 +622,8 @@ export default defineGame(manifest, {
     const three = state.order.length + state.resigned.length > 2;
     const position = positionOf(table);
     const areas = areasOf(position);
-    const giveUp: UiNode[] = [];
     if (!result && seat !== null && state.order.includes(seat)) {
-      if (state.resigning.includes(seat)) giveUp.push(text("Resign the game?", "strong"), row(button("resign:yes", "Yes, resign"), button("resign:no", "Play on")));
-      else giveUp.push(button("resign", "Resign"));
+      panels.push({ id: "resign", place: "top", body: [button("resign", "Resign", { confirm: "Yes, resign", icon: "flag" })] });
     }
     panels.push({
       id: "land",
@@ -648,7 +637,6 @@ export default defineGame(manifest, {
           rows: state.order.map((s) => [NAME[s], state.phase === "place" ? 0 : landOf(areas, s).total, ...(three ? [state.breaks[s] ? "ready" : "used"] : [])]),
         },
         ...state.resigned.map((s) => text(`${NAME[s]} resigned.`, "muted")),
-        ...giveUp,
       ],
     });
 

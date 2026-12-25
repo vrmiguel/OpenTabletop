@@ -124,28 +124,32 @@
           <li class="slot" class:open={!who} class:mine={who?.id === room.you} style:--seat={seat.color}>
             <span class="swatch big"></span>
             <span class="side">{seat.name}</span>
-            {#if who}
-              <span class="who" class:away={!who.here}>
-                <Avatar name={who.nickname} color={seat.color} size={30} away={!who.here} computer={who.computer} />
-                <b>{who.nickname}</b>
-                {#if who.id === room.host}<span class="badge host">Host</span>{/if}
-                {#if who.id === room.you}<span class="badge you">You</span>{/if}
-                {#if !who.here}<span class="badge">Away</span>{/if}
-              </span>
-              {#if who.computer && room.isHost}
-                <button class="btn small" aria-label="Remove {who.nickname} from {seat.name}" onclick={() => room.setComputer(seat.id, false)}>
-                  Remove
+            <div class="taker">
+              {#if who}
+                <span class="who" class:away={!who.here}>
+                  <Avatar name={who.nickname} color={seat.color} size={30} away={!who.here} computer={who.computer} />
+                  <b>{who.nickname}</b>
+                  {#if who.id === room.host}<span class="badge host">Host</span>{/if}
+                  {#if who.id === room.you}<span class="badge you">You</span>{/if}
+                  {#if !who.here}<span class="badge">Away</span>{/if}
+                </span>
+                {#if who.computer && room.isHost}
+                  <button class="btn small" aria-label="Remove {who.nickname} from {seat.name}" onclick={() => room.setComputer(seat.id, false)}>
+                    Remove
+                  </button>
+                {/if}
+              {:else}
+                <span class="empty">Open</span>
+                {#if room.computers && room.isHost && room.rules}
+                  <button class="btn small" aria-label="Add computer as {seat.name}" onclick={() => room.setComputer(seat.id, true)}>
+                    Add computer
+                  </button>
+                {/if}
+                <button class="btn small brass" aria-label="Play as {seat.name}" onclick={() => room.sit(seat.id)}>
+                  Play<span class="as">as {seat.name}</span>
                 </button>
               {/if}
-            {:else}
-              <span class="empty">Open</span>
-              {#if room.computers && room.isHost && room.rules}
-                <button class="btn small" aria-label="Add computer as {seat.name}" onclick={() => room.setComputer(seat.id, true)}>
-                  Add computer
-                </button>
-              {/if}
-              <button class="btn small brass" onclick={() => room.sit(seat.id)}>Play as {seat.name}</button>
-            {/if}
+            </div>
           </li>
         {/each}
       </ul>
@@ -286,12 +290,15 @@
     margin: 0;
     padding: 0;
     display: grid;
-    gap: 0.5rem;
+    /* The same columns for every side, as wide as the longest name needs. */
+    grid-template-columns: auto auto 1fr;
+    gap: 0.5rem 0.7rem;
   }
   .slot {
-    display: flex;
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
     align-items: center;
-    gap: 0.7rem;
     min-height: 54px;
     padding: 0.5rem 0.6rem 0.5rem 0.85rem;
     border-radius: 12px;
@@ -321,6 +328,14 @@
     font-weight: 700;
     min-width: 5.5rem;
   }
+  /* Who has the side, or how to take it. */
+  .taker {
+    display: flex;
+    align-items: center;
+    justify-content: end;
+    gap: 0.7rem;
+    min-width: 0;
+  }
   .who {
     flex: 1;
     display: flex;
@@ -332,6 +347,9 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .taker .btn {
+    gap: 0.25em;
   }
   .empty {
     flex: 1;
@@ -527,22 +545,32 @@
       padding: 0.45rem 0.8rem;
       font-size: 0.88rem;
     }
+    .slots {
+      column-gap: 0.5rem;
+    }
     .slot {
-      gap: 0.5rem;
       padding-left: 0.7rem;
+    }
+    .taker {
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .who {
+      min-width: 6rem;
+    }
+    /* The row says as whom. */
+    .as {
+      display: none;
     }
     .side {
       min-width: 0;
-      flex: 1;
+      padding-right: 0.3rem;
     }
     .slot .empty {
       display: none;
     }
     .slot .btn {
       white-space: nowrap;
-    }
-    .who {
-      flex: 2;
     }
     .settings {
       padding: 0.85rem 0.9rem;

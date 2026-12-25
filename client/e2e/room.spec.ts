@@ -179,4 +179,17 @@ test.describe("on a phone", () => {
     await red!.confirm("Resign", "Yes, resign");
     await expect(blue!.page.getByRole("heading", { name: "You won!" })).toBeVisible();
   });
+
+  test("in the room, the players line up, and no button covers a side's name", async ({ table }) => {
+    const [ana] = await table.sitDown("Arcana", 2, { start: false, phone: true });
+    await ana!.button("Add computer as Player 3").click();
+    const rows = ana!.page.locator(".slot");
+    await expect(rows.locator(".who")).toHaveCount(3);
+    const lefts = await rows.locator(".who").evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().left)));
+    expect(new Set(lefts).size, `${lefts}`).toBe(1);
+    // The last is open, with a button for a computer and one to play.
+    const name = (await rows.last().locator(".side").boundingBox())!;
+    const button = (await rows.last().getByRole("button").first().boundingBox())!;
+    expect(button.x).toBeGreaterThan(name.x + name.width);
+  });
 });

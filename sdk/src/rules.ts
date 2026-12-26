@@ -280,7 +280,7 @@ export interface Rules<S extends JsonObject, N extends Names = Names> {
    * as it stays active; after null, once anything has changed. Never while dice are
    * in the air. Its move goes through `handle` like anyone's.
    *
-   * Be quick: other games wait while it thinks, and it's stopped after 150 ms. If
+   * Be quick: other games wait while it thinks, and it's stopped after 500 ms. If
    * it's stopped, throws or makes a move that's refused, a move picked at random
    * from `hints` is played instead, if there is one.
    */

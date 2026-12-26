@@ -37,7 +37,8 @@ pub struct Limits {
     /// `hints`, `status` and `ui`, which run for every seat after every change.
     pub view: Duration,
     /// `bot`: every move of a computer player may take this long, and other
-    /// rooms wait meanwhile.
+    /// rooms wait meanwhile. Far more than one should take, as a server that
+    /// shares its processor can stand still for a while in the middle of it.
     pub bot: Duration,
 }
 
@@ -48,7 +49,7 @@ impl Default for Limits {
             load: Duration::from_secs(2),
             hook: Duration::from_millis(500),
             view: Duration::from_millis(250),
-            bot: Duration::from_millis(150),
+            bot: Duration::from_millis(500),
         }
     }
 }

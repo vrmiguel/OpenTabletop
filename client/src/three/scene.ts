@@ -21,7 +21,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { ARROWS, inBox, landings, ownCell, ownGrid, stepsTo } from "../lib/arrange";
-import { FARTHEST, FIELD, type Screen, closeUp, framing, nearest, screenOf } from "../lib/camera";
+import { type Covered, FARTHEST, FIELD, type Framing, type Screen, closeUp, focusOf, framing, nearest, screenOf } from "../lib/camera";
 import { nextToDrop } from "../lib/drop";
 import { DOUBLE_TAP_MS, Gestures, type PointerInput, around, dragged, turned } from "../lib/gestures";
 import { countAt, dropOn, inColumn, isMove, sameLocation, sameZone, snapTurn, turnOf } from "../lib/hints";
@@ -37,7 +37,7 @@ import { Ghosts } from "./ghosts";
 import { clearMarkers, drawMarkers, lightMarker, markerAt } from "./markers";
 import { surround } from "./surroundings";
 import { type TableArt, drawTable, light, shineFrom } from "./tableArt";
-import { build } from "./things";
+import { build, faceUp } from "./things";
 import { Walks } from "./walks";
 
 export interface Hooks {
@@ -175,6 +175,8 @@ export class TableScene {
   /** Caught in a box on the viewer's own grid: moved together. */
   #group = new Set<string>();
   #box: Box | null = null;
+  /** How many pixels of the table's top, right and bottom are under panels that the camera keeps clear of. */
+  #over: Covered | null = null;
   /** Whether the camera starts on the zone the viewer's seat has for it, rather than on the whole table. */
   #close = true;
   /** The camera on its way somewhere. */
@@ -283,16 +285,44 @@ export class TableScene {
   /** Where the camera belongs for a seat: close to the zone it has for that, or behind it. */
   #framing(seat: string | null) {
     const side = this.#layout.seatSide(seat);
-    const focus = this.#close ? this.#manifest.seats.find((s) => s.id === seat)?.focus : undefined;
+    const focus = this.#close ? focusOf(this.#manifest, seat) : undefined;
     const aspect = this.#camera.aspect || 1;
-    return focus ? closeUp(this.#layout, focus, side, aspect, this.#screen) : framing(this.#layout, side, aspect, this.#screen);
+    return focus ? closeUp(this.#layout, focus, side, aspect, this.#screen, this.#covered()) : framing(this.#layout, side, aspect, this.#screen);
+  }
+
+  /** How much of the picture is under panels. */
+  #covered(): Covered | null {
+    const { clientWidth: w, clientHeight: h } = this.#renderer.domElement;
+    const over = this.#over;
+    return over && w && h ? { top: over.top / h, right: over.right / w, bottom: over.bottom / h } : null;
+  }
+
+  /**
+   * Panels lie over this many pixels of the table's edges: the camera moves to keep what
+   * it starts on clear of them, unless the player has put it elsewhere.
+   */
+  keepClear(over: Covered | null) {
+    if (JSON.stringify(over) === JSON.stringify(this.#over)) return;
+    this.#over = over;
+    this.#slide();
+    if (this.#viewer !== undefined && !this.#lookedAround()) this.#glideTo(this.#framing(this.#viewer));
+  }
+
+  /** Draws the middle of the picture in the middle of what no panel covers, across. */
+  #slide() {
+    const { clientWidth: w, clientHeight: h } = this.#renderer.domElement;
+    if (this.#over?.right) this.#camera.setViewOffset(w, h, this.#over.right / 2, 0, w, h);
+    else this.#camera.clearViewOffset();
   }
 
   /** Takes the camera to the zone the viewer's seat has for it, or back from it to see the whole table. */
   lookClose(close: boolean) {
     if (close === this.#close) return;
     this.#close = close;
-    const { position, target } = this.#framing(this.#viewer ?? null);
+    this.#glideTo(this.#framing(this.#viewer ?? null));
+  }
+
+  #glideTo({ position, target }: Framing) {
     const to: [THREE.Vector3, THREE.Vector3] = [new THREE.Vector3(...position), new THREE.Vector3(...target)];
     this.#glide = { from: [this.#camera.position.clone(), this.#controls.target.clone()], to, time: 0 };
     this.#framed = { position: to[0].clone(), target: to[1].clone() };
@@ -310,6 +340,7 @@ export class TableScene {
     if (!w || !h) return;
     this.#renderer.setSize(w, h);
     this.#camera.aspect = w / h;
+    this.#slide();
     this.#camera.updateProjectionMatrix();
     // A window made narrower or wider wants the camera elsewhere, unless the
     // player chose where it is. A phone turned on its side does in any case.
@@ -372,7 +403,7 @@ export class TableScene {
     for (const object of shown) gone.delete(object.id);
     for (const object of shown) {
       const target = spots.get(object.id)!;
-      const key = `${object.proto} ${object.state} ${object.value} ${this.#rolling.has(object.id)} ${this.#posedDie(object)} ${this.#assets.version}`;
+      const key = `${object.proto} ${object.state} ${this.#shownValue(object)} ${this.#rolling.has(object.id)} ${this.#assets.version}`;
       let item = this.#items.get(object.id);
       if (item && item.key !== key) {
         this.#things.remove(item.root);
@@ -386,7 +417,7 @@ export class TableScene {
         item = { object, root, key, target, held: null };
         if (!was) {
           root.position.set(target.x, target.y, target.z);
-          root.quaternion.copy(quaternion(target, this.#isCard(object)));
+          root.quaternion.copy(this.#turnAt(object, target));
         }
         this.#items.set(object.id, item);
       }
@@ -400,7 +431,7 @@ export class TableScene {
       const mouth = this.#fallsIn(was, object.location);
       if (mouth) {
         item.held = null;
-        const end = { position: new THREE.Vector3(target.x, target.y, target.z), quaternion: quaternion(target, this.#isCard(object)) };
+        const end = { position: new THREE.Vector3(target.x, target.y, target.z), quaternion: this.#turnAt(object, target) };
         this.#falls.start(object.id, item.root, mouth, end);
       }
     }
@@ -457,13 +488,19 @@ export class TableScene {
     return this.#lookOf(object).shape === "card";
   }
 
-  /**
-   * Whether a d6 lies as it landed. Its pose then says which face is up, so
-   * it's drawn in its own frame: 1 up, 2 on +X, 3 on +Z.
-   */
-  #posedDie(object: ClientObject): boolean {
-    const look = appearanceOf(this.#manifest, object);
-    return object.id in this.#poses && look?.shape === "die" && look.sides === 6;
+  /** How something is turned on its spot: a d6 with its value up. */
+  #turnAt(object: ClientObject, spot: Spot): THREE.Quaternion {
+    const q = quaternion(spot, this.#isCard(object));
+    const up = faceUp(this.#lookOf(object), object.value);
+    return up ? q.multiply(up) : q;
+  }
+
+  /** A pose as if everything lay on its base: a die's says which face is up, too. */
+  #lying(object: ClientObject, pose: Pose): Pose {
+    const up = faceUp(this.#lookOf(object), object.value);
+    if (!up) return pose;
+    const { x, y, z, w } = new THREE.Quaternion(pose[3], pose[4], pose[5], pose[6]).multiply(up.invert());
+    return [pose[0], pose[1], pose[2], x, y, z, w];
   }
 
   /** A pose's turn, for drawing: a face-down card lies on its back in it. */
@@ -473,10 +510,18 @@ export class TableScene {
     return q;
   }
 
+  /**
+   * The value to draw something with. None for a d6: it's drawn in its own frame, 1 up,
+   * 2 on +X, 3 on +Z, and how it's turned says which face is up, on its spot as in its
+   * flight and where it landed.
+   */
+  #shownValue(object: ClientObject): number | null {
+    return this.#rolling.has(object.id) || faceUp(this.#lookOf(object), object.value) ? null : object.value;
+  }
+
   #mesh(object: ClientObject, from?: THREE.Object3D): THREE.Group {
-    const value = this.#rolling.has(object.id) || this.#posedDie(object) ? null : object.value;
     const root = new THREE.Group();
-    root.add(build(this.#lookOf(object), object.proto, object.state, value, this.#assets));
+    root.add(build(this.#lookOf(object), object.proto, object.state, this.#shownValue(object), this.#assets));
     root.userData.alias = object.id;
     if (from) {
       root.position.copy(from.position);
@@ -495,15 +540,12 @@ export class TableScene {
         this.#walks.stop(alias);
         root.position.lerp(item.held, 1 - Math.exp(-dt * 30));
         // Flat while carried, turned as the carrier turns it (or as the marked
-        // spot under it); on edge against a wall; a die that landed keeps the
-        // face it shows.
-        if (!this.#posedDie(item.object)) {
-          const held =
-            this.#heldWall === null
-              ? { ...target, tilt: 0, yaw: yawOf(this.#heldSnap ?? this.#heldTurn) }
-              : { ...target, tilt: Math.PI / 2, yaw: this.#heldWall };
-          root.quaternion.slerp(quaternion(held, this.#isCard(item.object)), 1 - Math.exp(-dt * 20));
-        }
+        // spot under it); on edge against a wall; a die keeps the face it shows.
+        const held =
+          this.#heldWall === null
+            ? { ...target, tilt: 0, yaw: yawOf(this.#heldSnap ?? this.#heldTurn) }
+            : { ...target, tilt: Math.PI / 2, yaw: this.#heldWall };
+        root.quaternion.slerp(this.#turnAt(item.object, held), 1 - Math.exp(-dt * 20));
         continue;
       }
       if (this.#flights.follow(alias, root) || this.#falls.follow(alias, root) || this.#walks.follow(alias, root, target)) continue;
@@ -523,7 +565,7 @@ export class TableScene {
         continue;
       }
       root.position.lerp(new THREE.Vector3(target.x, target.y + lifted, target.z), k);
-      root.quaternion.slerp(quaternion(target, this.#isCard(item.object)), k);
+      root.quaternion.slerp(this.#turnAt(item.object, target), k);
     }
     if (this.#glide) {
       const { from, to } = this.#glide;
@@ -968,7 +1010,7 @@ export class TableScene {
   #show(alias: string | null) {
     if (this.#selected || alias === this.#preview) return;
     const item = alias ? this.#items.get(alias) : undefined;
-    const quick = item && this.#isQuick(item) && this.#lookOf(item.object).shape !== "die";
+    const quick = item && this.#isQuick(item);
     if (this.#preview) {
       this.#clearSelection();
       this.#chooseReady();
@@ -996,7 +1038,7 @@ export class TableScene {
     // Picked up turned as it lay loose, or the right way round for whoever carries it.
     if (!item.held) {
       const pose = this.#poses[alias];
-      this.#heldTurn = pose ? turnOf(pose) : this.#layout.seatSide(this.#viewer ?? null);
+      this.#heldTurn = pose ? turnOf(this.#lying(item.object, pose)) : this.#layout.seatSide(this.#viewer ?? null);
     }
     this.#heldWall = wall?.yaw ?? null;
     this.#heldSnap = wall || this.#hintsFor !== alias ? null : snapTurn(this.#shown, [at.x, at.z], this.#layout, this.#lookOf(item.object));
@@ -1080,20 +1122,20 @@ export class TableScene {
     for (const id of this.#group) this.#drop(this.#items.get(id));
   }
 
-  /** One click was enough: throws a die, or sends something to the one place it can go. */
+  /** One click was enough: sends something to the one place it can go, or throws a die that has none. */
   async #quick(item: Item) {
-    if (this.#lookOf(item.object).shape === "die") {
-      this.#clearSelection();
-      return this.#act(item);
-    }
     const alias = item.object.id;
     const asked = this.#hints;
     this.#choose(alias);
     const hints = (await asked) ?? [];
-    // Something else happened meanwhile, or there's a choice to make.
-    if (this.#selected !== alias || hints.length > 1) return;
-    this.#clearSelection();
+    // There's a choice to make.
+    if (hints.length > 1) return;
+    // Unless something else was clicked meanwhile: then each still goes where it was sent.
+    const still = this.#selected === alias;
+    if (still) this.#clearSelection();
     if (hints.length) await this.#send(alias, hints[0]!);
+    else if (!still) return;
+    else if (this.#lookOf(item.object).shape === "die") this.#act(item);
     else this.#chooseReady();
   }
 

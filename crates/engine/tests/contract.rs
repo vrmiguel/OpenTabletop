@@ -202,6 +202,8 @@ impl Rules for Probe {
             primary: false,
             confirm: None,
             icon: None,
+            quiet: false,
+            chosen: false,
         };
         let body = vec![
             button("arm", "Arm"),
@@ -213,6 +215,7 @@ impl Rules for Probe {
             id: "p".into(),
             title: None,
             place: PanelPlace::Bottom,
+            pinned: false,
             body,
         }])
     }
@@ -890,6 +893,7 @@ impl Rules for Shuffler {
             id: "p".into(),
             title: None,
             place: PanelPlace::Bottom,
+            pinned: false,
             body: vec![button("go", "Go")],
         }])
     }

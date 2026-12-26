@@ -26,7 +26,12 @@ var pack = (() => {
   });
 
   // sdk/src/ui.ts
-  var text = (text2, tone) => tone === void 0 ? { kind: "text", text: text2 } : { kind: "text", text: text2, tone };
+  var text = (text2, tone, short) => ({
+    kind: "text",
+    text: text2,
+    ...tone === void 0 ? {} : { tone },
+    ...short === void 0 ? {} : { short }
+  });
   var button = (id, label, opts = {}) => ({
     kind: "button",
     id,
@@ -113,19 +118,19 @@ var pack = (() => {
     return { mine, theirs };
   }
   var sum = (xs, from, to) => xs.slice(from, to + 1).reduce((a, b) => a + b, 0);
-  function stepsFor(pos, die) {
+  function stepsFor(pos, die2) {
     const { mine, theirs } = pos;
     const open = (to) => theirs[to] < 2;
-    if (mine[25] > 0) return open(25 - die) ? [{ from: 25, to: 25 - die, die }] : [];
+    if (mine[25] > 0) return open(25 - die2) ? [{ from: 25, to: 25 - die2, die: die2 }] : [];
     const allHome = sum(mine, 7, 25) === 0;
     const out = [];
     for (let from = 24; from >= 1; from--) {
       if (!mine[from]) continue;
-      const to = from - die;
+      const to = from - die2;
       if (to >= 1) {
-        if (open(to)) out.push({ from, to, die });
+        if (open(to)) out.push({ from, to, die: die2 });
       } else if (allHome && (to === 0 || sum(mine, from + 1, 6) === 0)) {
-        out.push({ from, to: 0, die });
+        out.push({ from, to: 0, die: die2 });
       }
     }
     return out;
@@ -143,11 +148,11 @@ var pack = (() => {
     let firsts = [];
     const search = (p, left, depth, first) => {
       let moved = false;
-      for (const die of new Set(left)) {
-        for (const s of stepsFor(p, die)) {
+      for (const die2 of new Set(left)) {
+        for (const s of stepsFor(p, die2)) {
           moved = true;
           const rest = [...left];
-          rest.splice(rest.indexOf(die), 1);
+          rest.splice(rest.indexOf(die2), 1);
           search(play(p, s), rest, depth + 1, first ?? s);
         }
       }

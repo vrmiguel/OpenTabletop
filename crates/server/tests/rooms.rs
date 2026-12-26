@@ -533,39 +533,71 @@ async fn a_finished_match_can_be_played_again_with_other_players() {
 
 #[tokio::test]
 async fn dice_lie_where_they_land_until_they_move() {
+    let rules = r#"{
+      setup(ctx) { ctx.setActive(["c"]); return {}; },
+      handle(intent, { table }) {
+        if (intent.kind === "button") table.roll(table.objects({ zone: "tray" }).map((d) => d.id));
+      },
+      hints: () => [{ zone: "right" }],
+      ui: () => [{ id: "p", place: "bottom", body: [{ kind: "button", id: "roll", label: "Roll" }] }],
+      bot: () => null,
+    }"#;
+    let (_server, mut ana) = with_computers(rules, 5, &["a"]).await;
+    assert_eq!(ana.start().await, Ok(()));
+    ana.until(|c| c.game.is_some()).await;
+    let poses = |c: &Client| c.game.as_ref().unwrap().poses.clone().unwrap_or_default();
+    let rolling = |c: &Client| c.game.as_ref().unwrap().rolling.clone().unwrap_or_default();
+    assert!(poses(&ana).is_empty(), "nothing has been thrown yet");
+
+    assert_eq!(ana.press("roll").await, Ok(()));
+    ana.until(|c| rolling(c).is_empty() && poses(c).len() == 2)
+        .await;
+    for die in ana.in_zone("tray") {
+        assert_eq!(d6_face(&poses(&ana)[&die.id]), die.value.unwrap());
+    }
+
+    // Kept: no longer where it landed.
+    let kept = ana.in_zone("tray")[0].id.clone();
+    let to = Location::Zone {
+        zone: "right".into(),
+    };
+    assert_eq!(ana.drag(&kept, to).await, Ok(()));
+    ana.until(|c| poses(c).len() == 1).await;
+    assert!(!poses(&ana).contains_key(&kept));
+
+    // The next throw bounces off nothing kept, and lands the other.
+    assert_eq!(ana.press("roll").await, Ok(()));
+    ana.until(|c| !rolling(c).is_empty()).await;
+    assert_eq!(rolling(&ana)[0].dice.len(), 1);
+    assert!(poses(&ana).is_empty(), "thrown dice aren't lying anywhere");
+    ana.until(|c| rolling(c).is_empty() && poses(c).len() == 1)
+        .await;
+    assert!(!poses(&ana).contains_key(&kept));
+}
+
+#[tokio::test]
+async fn dice_a_game_lines_up_once_they_land_lie_there_instead() {
     let server = TestServer::start().await;
     let mut room = server
         .playing("org.tabletop.five-dice", &[("Ana", "p1")])
         .await;
     let ana = &mut room[0];
-    let poses = |c: &Client| c.game.as_ref().unwrap().poses.clone().unwrap_or_default();
-    let rolling = |c: &Client| c.game.as_ref().unwrap().rolling.clone().unwrap_or_default();
-    assert!(poses(ana).is_empty(), "nothing has been thrown yet");
-
     assert_eq!(ana.press("roll").await, Ok(()));
-    ana.until(|c| rolling(c).is_empty() && poses(c).len() == 5)
-        .await;
-    for object in ana.objects() {
-        assert_eq!(d6_face(&poses(ana)[&object.id]), object.value.unwrap());
-    }
-
-    // Kept: no longer where it landed.
-    let kept = ana.objects()[0].id.clone();
-    let to = Location::Zone {
-        zone: "kept".into(),
-    };
-    assert_eq!(ana.drag(&kept, to).await, Ok(()));
-    ana.until(|c| poses(c).len() == 4).await;
-    assert!(!poses(ana).contains_key(&kept));
-
-    // The next throw bounces off nothing kept, and lands the other four.
-    assert_eq!(ana.press("roll").await, Ok(()));
-    ana.until(|c| !rolling(c).is_empty()).await;
-    assert_eq!(rolling(ana)[0].dice.len(), 4);
-    assert!(poses(ana).is_empty(), "thrown dice aren't lying anywhere");
-    ana.until(|c| rolling(c).is_empty() && poses(c).len() == 4)
-        .await;
-    assert!(!poses(ana).contains_key(&kept));
+    ana.until(|c| {
+        let game = c.game.as_ref().unwrap();
+        game.rolling.as_ref().is_none_or(Vec::is_empty)
+            && c.objects().iter().filter(|o| o.value.is_some()).count() == 5
+    })
+    .await;
+    assert!(
+        ana.game
+            .as_ref()
+            .unwrap()
+            .poses
+            .clone()
+            .unwrap_or_default()
+            .is_empty()
+    );
 }
 
 #[tokio::test]
@@ -682,9 +714,12 @@ async fn a_packs_assets_are_served_under_their_content() {
             .unwrap();
         assert_eq!(response.status(), 404, "{path}");
     }
-    // A pack has only its own: here, no more than a cover.
+    // A pack has only its own.
     let dice = &server.room("org.tabletop.five-dice", &["Ana"]).await[0];
-    assert_eq!(dice.assets.keys().collect::<Vec<_>>(), ["cover"]);
+    assert_eq!(
+        dice.assets.keys().collect::<Vec<_>>(),
+        ["cover", "felt", "tray"]
+    );
 }
 
 /// A pack whose one asset is at `path`.
@@ -942,7 +977,7 @@ async fn a_room_with_only_computers_left_closes_and_never_makes_one_the_host() {
     assert_eq!(server.peek(&code).await.0, 404);
 }
 
-/// A pack for two or three with two tokens on the left, two in A's hand, a die, and these rules.
+/// A pack for two or three with two tokens on the left, two in A's hand, two dice, and these rules.
 fn small_pack(rules: &str) -> String {
     let manifest = r##"{
       id: "org.tabletop.small", name: "Small", version: "0.0.0", sdk: 0, minPlayers: 2,
@@ -967,6 +1002,7 @@ fn small_pack(rules: &str) -> String {
         { proto: "token", at: { zone: "left" } },
         { proto: "token", at: { zone: "hand" } },
         { proto: "token", at: { zone: "hand" } },
+        { proto: "die", at: { zone: "tray" } },
         { proto: "die", at: { zone: "tray" } },
       ],
     }"##;

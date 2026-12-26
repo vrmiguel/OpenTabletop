@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { Layout, toward } from "./layout.ts";
-import type { ClientObject, Location, Manifest } from "./protocol";
+import type { ClientObject, Location, Manifest, Zone } from "./protocol";
 
 const manifest = (pack: string): Manifest =>
   JSON.parse(readFileSync(new URL(`../../../crates/engine/tests/packs/${pack}.json`, import.meta.url), "utf8"));
@@ -137,16 +137,17 @@ test("a hand lies along its owner's edge; its owner can drop into it by position
 });
 
 test("objects in an area stay inside it", () => {
+  // Five Dice's tray runs from x -9 to 9 and z -4 to 8.
   const m = manifest("five-dice");
   const layout = new Layout(m);
   const die = m.prototypes.die!.appearance;
   for (let i = 0; i < 5; i++) {
-    const [x, , z] = layout.areaSpot("kept", i, die, 5);
-    assert.ok(Math.abs(x) <= 15 && Math.abs(z - 22) <= 3, `${i}: ${x}, ${z}`);
+    const [x, , z] = layout.areaSpot("tray", i, die, 5);
+    assert.ok(Math.abs(x) <= 9 && Math.abs(z - 2) <= 6, `${i}: ${x}, ${z}`);
   }
   // Two dice sit either side of the middle.
-  const [a] = layout.areaSpot("kept", 0, die, 2);
-  const [b] = layout.areaSpot("kept", 1, die, 2);
+  const [a] = layout.areaSpot("tray", 0, die, 2);
+  const [b] = layout.areaSpot("tray", 1, die, 2);
   near(a + b, 0);
   assert.ok(b > a);
 });
@@ -176,15 +177,16 @@ test("a backgammon point lines its checkers up away from the middle", () => {
 });
 
 test("a drop near an area snaps into it, and one away from everything lies loose", () => {
-  const layout = new Layout(manifest("five-dice"));
-  // The kept area runs from x -15 to 15 and z 19 to 25.
-  assert.deepEqual(layout.locate(16.5, 22, null, 0), { zone: "kept" });
-  assert.deepEqual(layout.locate(0, 26.5, null, 0), { zone: "kept" });
+  const area = (z: number): Zone => ({ kind: "area", at: [0, z], size: [30, 6] });
+  const layout = new Layout({ ...manifest("five-dice"), zones: { tray: area(0), kept: area(12) } });
+  // The kept area runs from x -15 to 15 and z 9 to 15.
+  assert.deepEqual(layout.locate(16.5, 12, null, 0), { zone: "kept" });
+  assert.deepEqual(layout.locate(0, 16.5, null, 0), { zone: "kept" });
   assert.deepEqual(layout.locate(40, 40, null, 0), { free: [40, 0, 40] });
-  // Between two areas (the tray ends at z 15), the nearer wins.
-  assert.deepEqual(layout.locate(0, 18, null, 0), { zone: "kept" });
-  assert.deepEqual(layout.locate(0, 16, null, 0), { zone: "tray" });
-  assert.deepEqual(layout.locate(0, 14, null, 0), { zone: "tray" });
+  // Between two areas (the tray ends at z 3), the nearer wins.
+  assert.deepEqual(layout.locate(0, 7, null, 0), { zone: "kept" });
+  assert.deepEqual(layout.locate(0, 5, null, 0), { zone: "tray" });
+  assert.deepEqual(layout.locate(0, 2, null, 0), { zone: "tray" });
 });
 
 test("a hex grid: rows interleave, every centre finds its own cell, and stacks rise straight up", () => {

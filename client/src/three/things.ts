@@ -4,6 +4,7 @@
 // lathe.
 
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import type { Appearance } from "../lib/protocol";
 import { cardBack, cardFace, dieFace, isDark } from "./paint";
 
@@ -132,6 +133,12 @@ const UP: Record<number, THREE.Euler> = {
   4: new THREE.Euler(Math.PI / 2, 0, 0),
 };
 
+/** The turn that brings a d6's face up from its own frame, where 1 is; null for what's on no d6. */
+export function faceUp(a: Appearance, value: number | null): THREE.Quaternion | null {
+  const turn = a.shape === "die" && a.sides === 6 && value !== null ? UP[value] : undefined;
+  return turn ? new THREE.Quaternion().setFromEuler(turn) : null;
+}
+
 function die(a: Extract<Appearance, { shape: "die" }>, value: number | null): THREE.Object3D {
   const color = a.color ?? "#f5f2ea";
   const group = new THREE.Group();
@@ -140,7 +147,7 @@ function die(a: Extract<Appearance, { shape: "die" }>, value: number | null): TH
     const faces = [2, 5, 1, 6, 3, 4].map(
       (n) => new THREE.MeshStandardMaterial({ map: dieFace(n, color), roughness: 0.3 }),
     );
-    const cube = new THREE.Mesh(new THREE.BoxGeometry(a.size, a.size, a.size), faces);
+    const cube = new THREE.Mesh(new RoundedBoxGeometry(a.size, a.size, a.size, 4, a.size * 0.12), faces);
     cube.rotation.copy(UP[value ?? 1]!);
     group.add(cube);
     return group;

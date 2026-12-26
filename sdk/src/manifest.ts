@@ -61,8 +61,11 @@ export interface SeatDef {
    * A zone to start this seat's camera on, close enough to read it, instead of on
    * the whole table: its player's own mat, on a table with a mat for everyone.
    * They can switch between the two. Not a hand.
+   *
+   * Or a part of the table, shown as large as fits. If every seat has the same,
+   * that's what everyone sees, spectators too, and there's nothing to switch to.
    */
-  readonly focus?: string;
+  readonly focus?: string | { readonly at: Vec2; readonly size: Vec2 };
 }
 
 export type Asset =
@@ -139,7 +142,7 @@ export interface Prototype {
   readonly ready?: boolean;
   /**
    * One click is enough: something with only one place to go goes there, without
-   * its player having to click the marked place too, and a die is thrown.
+   * its player having to click the marked place too. A die with nowhere to go is thrown.
    */
   readonly quick?: boolean;
   /** Objects are dealt with physics by default; false keeps it kinematic. */

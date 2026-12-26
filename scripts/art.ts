@@ -900,6 +900,27 @@ export function ludoBoard(): string {
 
 export const ludoArt = (): Record<string, string> => ({ "board.svg": ludoBoard() });
 
+// ---------------------------------------------------------------- Five Dice
+
+/**
+ * The felt that dice are thrown on, 19.4 by 17.4 cm: burgundy wool, its fibres
+ * drawn as noise. Its frame (games/five-dice/art/tray.py) covers its edges.
+ */
+export function diceFelt(): string {
+  const [w, d] = [1940, 1740];
+  return svg(
+    w,
+    d,
+    `<filter id="wool" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">\n` +
+      `<feTurbulence type="fractalNoise" baseFrequency=".22 .3" numOctaves="4" seed="5"/>\n` +
+      `<feColorMatrix values="0 0 0 0 .07  0 0 0 0 .01  0 0 0 0 .02  1.1 0 0 0 -.38"/>\n` +
+      `</filter>\n` +
+      `<radialGradient id="worn" cx=".5" cy=".6" r=".7"><stop offset="0" stop-color="#96303a"/><stop offset="1" stop-color="#74202b"/></radialGradient>\n` +
+      `<rect width="${w}" height="${d}" fill="url(#worn)"/>\n` +
+      `<rect width="${w}" height="${d}" filter="url(#wool)"/>`,
+  );
+}
+
 function svg(width: number, height: number, body: string): string {
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">\n` +
@@ -927,5 +948,6 @@ export function art(): Record<string, Record<string, string>> {
     "loose-letters": looseLettersArt(),
     fireworks: fireworksArt(),
     ludo: ludoArt(),
+    "five-dice": { "felt.svg": diceFelt() },
   };
 }

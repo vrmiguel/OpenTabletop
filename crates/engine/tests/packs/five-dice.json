@@ -1,32 +1,72 @@
 {
   "id": "org.tabletop.five-dice",
   "name": "Five Dice",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "sdk": 0,
   "seats": [
     {
       "id": "p1",
       "name": "Player 1",
       "color": "#2a6",
-      "side": 0
+      "side": 0,
+      "focus": {
+        "at": [
+          0,
+          0
+        ],
+        "size": [
+          21.6,
+          19.6
+        ]
+      }
     },
     {
       "id": "p2",
       "name": "Player 2",
       "color": "#26a",
-      "side": 90
+      "side": 0,
+      "focus": {
+        "at": [
+          0,
+          0
+        ],
+        "size": [
+          21.6,
+          19.6
+        ]
+      }
     },
     {
       "id": "p3",
       "name": "Player 3",
       "color": "#a62",
-      "side": 180
+      "side": 0,
+      "focus": {
+        "at": [
+          0,
+          0
+        ],
+        "size": [
+          21.6,
+          19.6
+        ]
+      }
     },
     {
       "id": "p4",
       "name": "Player 4",
       "color": "#a26",
-      "side": 270
+      "side": 0,
+      "focus": {
+        "at": [
+          0,
+          0
+        ],
+        "size": [
+          21.6,
+          19.6
+        ]
+      }
     }
   ],
   "minPlayers": 1,
@@ -34,6 +74,14 @@
     "cover": {
       "kind": "image",
       "path": "cover.webp"
+    },
+    "felt": {
+      "kind": "image",
+      "path": "felt.svg"
+    },
+    "tray": {
+      "kind": "model",
+      "path": "tray.glb"
     }
   },
   "prototypes": {
@@ -41,9 +89,29 @@
       "appearance": {
         "shape": "die",
         "sides": 6,
-        "size": 2,
+        "size": 2.4,
         "color": "#fff"
-      }
+      },
+      "quick": true
+    },
+    "felt": {
+      "appearance": {
+        "shape": "board",
+        "size": [
+          19.4,
+          17.4
+        ],
+        "thickness": 0.1,
+        "image": "felt"
+      },
+      "fixed": true
+    },
+    "frame": {
+      "appearance": {
+        "shape": "model",
+        "model": "tray"
+      },
+      "fixed": true
     }
   },
   "zones": {
@@ -51,23 +119,57 @@
       "kind": "area",
       "at": [
         0,
-        0
+        2
       ],
       "size": [
-        40,
-        30
-      ]
+        18,
+        12
+      ],
+      "unmarked": true
     },
-    "kept": {
-      "kind": "area",
+    "row": {
+      "kind": "grid",
       "at": [
         0,
-        22
+        2
       ],
-      "size": [
-        30,
-        6
-      ]
+      "cols": 5,
+      "rows": 1,
+      "cell": 3.2,
+      "unmarked": true
+    },
+    "kept": {
+      "kind": "grid",
+      "at": [
+        0,
+        -6.4
+      ],
+      "cols": 5,
+      "rows": 1,
+      "cell": 3.2,
+      "unmarked": true
     }
-  }
+  },
+  "objects": [
+    {
+      "proto": "felt",
+      "at": {
+        "free": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "proto": "frame",
+      "at": {
+        "free": [
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  ]
 }

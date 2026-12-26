@@ -25,6 +25,19 @@ pub enum UiNode {
         text: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         tone: Option<Tone>,
+        /// What it says where there's hardly room.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        short: Option<String>,
+    },
+    /// A die's face, drawn as small as the words beside it.
+    Die {
+        value: u32,
+    },
+    /// Whoever plays a seat, with a word or number of the pack's.
+    Player {
+        seat: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        note: Option<Note>,
     },
     Button {
         id: String,
@@ -39,13 +52,19 @@ pub enum UiNode {
         confirm: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         icon: Option<ButtonIcon>,
+        /// Drawn as plain writing: one of many choices in a table.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        quiet: bool,
+        /// The one of them the player has chosen.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        chosen: bool,
     },
     Row {
         children: Vec<UiNode>,
     },
     Table {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
-        head: Vec<String>,
+        head: Vec<TableCell>,
         rows: Vec<Vec<TableCell>>,
     },
 }
@@ -56,6 +75,13 @@ pub enum TableCell {
     Text(String),
     Number(f64),
     Node(UiNode),
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Note {
+    Text(String),
+    Number(f64),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -74,6 +100,9 @@ pub struct Panel {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
     pub place: PanelPlace,
+    /// Always in view, also where the other panels are put away.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pinned: bool,
     pub body: Vec<UiNode>,
 }
 
@@ -81,6 +110,7 @@ pub fn text(text: impl Into<String>) -> UiNode {
     UiNode::Text {
         text: text.into(),
         tone: None,
+        short: None,
     }
 }
 
@@ -92,6 +122,8 @@ pub fn button(id: impl Into<String>, label: impl Into<String>) -> UiNode {
         primary: false,
         confirm: None,
         icon: None,
+        quiet: false,
+        chosen: false,
     }
 }
 
@@ -106,7 +138,7 @@ pub fn buttons_in(panels: &[Panel]) -> Vec<(&str, bool)> {
                     walk(n, out);
                 }
             }),
-            UiNode::Text { .. } => {}
+            UiNode::Text { .. } | UiNode::Die { .. } | UiNode::Player { .. } => {}
         }
     }
     let mut out = Vec::new();
@@ -152,5 +184,26 @@ mod tests {
             round[0]["body"][2],
             json!({"kind": "button", "id": "roll", "label": "Roll", "primary": true})
         );
+    }
+
+    #[test]
+    fn a_score_sheet_reads_and_writes_as_the_sdk_has_it() {
+        let sheet = json!([{
+            "id": "sheet", "place": "right", "pinned": true, "body": [{
+                "kind": "table",
+                "head": ["", {"kind": "player", "seat": "p1", "note": 12.0}, {"kind": "player", "seat": "p2"}],
+                "rows": [[
+                    {"kind": "row", "children": [
+                        {"kind": "die", "value": 1},
+                        {"kind": "text", "text": "Ones", "short": ""}
+                    ]},
+                    {"kind": "button", "id": "pick:ones", "label": "3", "quiet": true, "chosen": true},
+                    ""
+                ]]
+            }]
+        }]);
+        let panels: Vec<Panel> = serde_json::from_value(sheet.clone()).unwrap();
+        assert_eq!(buttons_in(&panels), [("pick:ones", false)]);
+        assert_eq!(serde_json::to_value(&panels).unwrap(), sheet);
     }
 }

@@ -204,7 +204,9 @@ export function drawTable(scene: THREE.Scene, layout: Layout): TableArt {
     }
   }
   // Each seat's name at its edge, in its colour; seats sharing an edge side by side.
-  for (const seat of manifest.seats) {
+  // With all of them at one edge, it would tell nobody where anyone sits.
+  const around = new Set(manifest.seats.map((s) => s.side)).size > 1 || manifest.seats.length === 1;
+  for (const seat of around ? manifest.seats : []) {
     const beside = manifest.seats.filter((s) => s.side === seat.side);
     const along = (beside.indexOf(seat) - (beside.length - 1) / 2) * 14;
     const [x, z] = turn([along, layout.handDistance + layout.card[1] * 0.75 + 1], seat.side);

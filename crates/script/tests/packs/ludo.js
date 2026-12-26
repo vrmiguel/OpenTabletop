@@ -26,7 +26,12 @@ var pack = (() => {
   });
 
   // sdk/src/ui.ts
-  var text = (text2, tone) => tone === void 0 ? { kind: "text", text: text2 } : { kind: "text", text: text2, tone };
+  var text = (text2, tone, short) => ({
+    kind: "text",
+    text: text2,
+    ...tone === void 0 ? {} : { tone },
+    ...short === void 0 ? {} : { short }
+  });
   var button = (id, label, opts = {}) => ({
     kind: "button",
     id,

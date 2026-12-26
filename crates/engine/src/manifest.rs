@@ -38,9 +38,17 @@ pub struct SeatDef {
     pub name: String,
     pub color: String,
     pub side: f64,
-    /// The zone its camera starts on. Only the client cares.
+    /// What its camera starts on. Only the client cares.
     #[serde(default)]
-    pub focus: Option<String>,
+    pub focus: Option<Focus>,
+}
+
+/// A zone, by name, or a part of the table.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(untagged)]
+pub enum Focus {
+    Zone(String),
+    Part { at: [f64; 2], size: [f64; 2] },
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -373,7 +381,15 @@ impl Manifest {
             if self.seats[..i].iter().any(|t| t.id == s.id) {
                 return fail(format!("seat {:?} is declared twice", s.id));
             }
-            if let Some(focus) = &s.focus
+            if let Some(Focus::Part { size, .. }) = &s.focus
+                && size.iter().any(|&s| s.is_nan() || s <= 0.0)
+            {
+                return fail(format!(
+                    "seat {:?}: its camera starts on a part of the table of no size",
+                    s.id
+                ));
+            }
+            if let Some(Focus::Zone(focus)) = &s.focus
                 && !matches!(self.zones.get(focus), Some(z) if !matches!(z, Zone::Hand(_)))
             {
                 return fail(format!(
@@ -578,7 +594,7 @@ mod tests {
 
     #[test]
     fn a_grid_to_arrange_is_a_seats_and_flat_and_a_camera_starts_on_the_table() {
-        let with = |focus: &str, extra: serde_json::Value| {
+        let on = |focus: serde_json::Value, extra: serde_json::Value| {
             let mut mat =
                 serde_json::json!({"kind": "grid", "at": [0, 0], "cols": 7, "rows": 6, "cell": 5});
             mat.as_object_mut()
@@ -591,8 +607,9 @@ mod tests {
                 "zones": {"mat": mat, "hand": {"kind": "hand", "owner": "a"}},
             }))
         };
+        let with = |focus: &str, extra| on(focus.into(), extra);
         let ok = with("mat", serde_json::json!({"arrangedBy": "a"})).unwrap();
-        assert_eq!(ok.seats[0].focus.as_deref(), Some("mat"));
+        assert_eq!(ok.seats[0].focus, Some(Focus::Zone("mat".into())));
         assert!(matches!(&ok.zones["mat"], Zone::Grid(g) if g.arranged_by.as_deref() == Some("a")));
         assert!(with("mat", serde_json::json!({"arrangedBy": "b"})).is_err());
         assert!(
@@ -605,6 +622,14 @@ mod tests {
         assert!(with("mat", serde_json::json!({"arrangedBy": "a", "capacity": 2})).is_err());
         assert!(with("hand", serde_json::json!({})).is_err());
         assert!(with("nowhere", serde_json::json!({})).is_err());
+        let part = |size| {
+            on(
+                serde_json::json!({"at": [0, 1], "size": size}),
+                serde_json::json!({}),
+            )
+        };
+        assert!(part([20.5, 18.0]).is_ok());
+        assert!(part([20.5, 0.0]).is_err());
     }
 
     #[test]

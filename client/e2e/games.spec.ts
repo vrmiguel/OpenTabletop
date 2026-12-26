@@ -303,35 +303,50 @@ test("Goofspiel: both bid at once, then the bids show", async ({ table }) => {
     .toBeGreaterThanOrEqual(2);
 });
 
-test("Five Dice: roll with the button, keep a die, roll with R", async ({ table }) => {
+test("Five Dice: roll with the button, keep a die with a click, roll with R, pick a box and score", async ({ table }) => {
   const players = await table.sitDown("Five Dice");
   const mover = await whoseTurn(players);
   await expect(mover.status).toHaveText("Roll the dice");
   await mover.button("Roll").click();
   const landedDice = async (p: Player) => {
-    await expect.poll(async () => (await p.things()).every((d) => !d.rolling && d.value !== null), { timeout: 15_000 }).toBe(true);
+    await expect.poll(async () => (await p.things()).filter((t) => t.proto === "die").every((d) => !d.rolling && d.value !== null), { timeout: 15_000 }).toBe(true);
     await p.settle();
   };
   await landedDice(mover);
-  await expect(mover.status).toHaveText("Keep dice and roll again, or score");
+  await expect(mover.status).toHaveText("Keep dice, or pick a box");
 
-  // Keep one: drag it onto the kept row.
-  const die = inZone(await mover.things(), "tray")[0]!;
-  const { markers } = await mover.firstMovable([die.id]);
-  await mover.page.keyboard.press("Escape");
-  await mover.drag(die.id, markers.find((m) => "zone" in m.location && m.location.zone === "kept")!.at);
+  // They line up. Keep one: a click takes it to its slot, another back, and dragging does too.
+  expect(inZone(await mover.things(), "row").length).toBe(5);
+  const die = inZone(await mover.things(), "row")[0]!;
+  const click = async () => {
+    await mover.settle();
+    await mover.page.mouse.click(...(await mover.pointAt(die.id)));
+  };
+  await click();
+  await expect.poll(async () => inZone(await mover.things(), "kept").length).toBe(1);
+  const slot = (await mover.thing(die.id)).location;
+  await click();
+  await expect.poll(async () => inZone(await mover.things(), "row").length).toBe(5);
+  await mover.dragTo(die.id, slot);
   await expect.poll(async () => ("zone" in (await mover.thing(die.id)).location ? (await mover.thing(die.id)).location : null)).toMatchObject({ zone: "kept" });
   await expect.poll(async () => inZone(await other(players, mover).things(), "kept").length).toBe(1);
 
-  // R over a die in the tray throws the tray's dice; the kept one stays.
+  // R over a die in the tray throws those there; the kept one stays.
   const kept = (await mover.thing(die.id)).value;
-  const loose = inZone(await mover.things(), "tray")[0]!;
+  const loose = inZone(await mover.things(), "row")[0]!;
   await mover.settle();
   await mover.page.mouse.move(...(await mover.pointAt(loose.id)));
   await mover.page.keyboard.press("r");
   await expect(mover.button(/^Roll again \(1 left\)/)).toBeVisible();
   await landedDice(mover);
   expect((await mover.thing(die.id)).value).toBe(kept);
+
+  // A click on a box's name chooses it; the button scores it.
+  await mover.page.getByRole("cell", { name: "Chance" }).click();
+  await expect(mover.status).toHaveText("Any dice: the sum of all five");
+  await mover.button(/^Score /).click();
+  await expect(mover.page.locator(".status.mine")).toHaveCount(0);
+  await expect(other(players, mover).status).toHaveText("Roll the dice");
 });
 
 test("Arcana", async ({ table }) => {

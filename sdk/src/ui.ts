@@ -19,15 +19,32 @@ export interface ButtonOptions {
   readonly confirm?: string;
   /** Shown before the label, or in its place where there's hardly room. */
   readonly icon?: ButtonIcon;
+  /**
+   * Drawn as plain writing rather than as a raised button, for one of many things to
+   * choose from in a table; `primary` then makes it stand out from the others.
+   */
+  readonly quiet?: boolean;
+  /** This is the one of them that's chosen. */
+  readonly chosen?: boolean;
 }
 
 export type UiNode =
-  | { readonly kind: "text"; readonly text: string; readonly tone?: Tone }
+  | {
+      readonly kind: "text";
+      readonly text: string;
+      readonly tone?: Tone;
+      /** What it says instead where there's hardly room, as in a pinned panel on a phone; "" for nothing. */
+      readonly short?: string;
+    }
+  /** A die's face, 1 to 6, as large as the words beside it. */
+  | { readonly kind: "die"; readonly value: number }
+  /** Whoever plays this seat, in its colour, for the top of a table's column; `note` goes under it, such as their score. */
+  | { readonly kind: "player"; readonly seat: string; readonly note?: string | number }
   | ({ readonly kind: "button"; readonly id: string; readonly label: string } & ButtonOptions)
   | { readonly kind: "row"; readonly children: readonly UiNode[] }
   | {
       readonly kind: "table";
-      readonly head?: readonly string[];
+      readonly head?: readonly (string | number | UiNode)[];
       readonly rows: readonly (readonly (string | number | UiNode)[])[];
     };
 
@@ -42,11 +59,22 @@ export interface Panel {
    * resigning: only its buttons show, not its title or anything else in it.
    */
   readonly place: "left" | "right" | "bottom" | "top" | "modal";
+  /**
+   * For one at a side: always in view. On a phone, where the sides are put away in a
+   * drawer, it's under the table instead, its tables side by side, each with its own
+   * `head`. (Down a side they're one on top of the other, with the first one's.) The
+   * camera keeps clear of it. For what's needed all the time, like a score sheet.
+   */
+  readonly pinned?: boolean;
   readonly body: readonly UiNode[];
 }
 
-export const text = (text: string, tone?: Tone): UiNode =>
-  tone === undefined ? { kind: "text", text } : { kind: "text", text, tone };
+export const text = (text: string, tone?: Tone, short?: string): UiNode => ({
+  kind: "text",
+  text,
+  ...(tone === undefined ? {} : { tone }),
+  ...(short === undefined ? {} : { short }),
+});
 
 export const button = (id: string, label: string, opts: ButtonOptions = {}): UiNode => ({
   kind: "button",
@@ -54,6 +82,11 @@ export const button = (id: string, label: string, opts: ButtonOptions = {}): UiN
   label,
   ...opts,
 });
+
+export const die = (value: number): UiNode => ({ kind: "die", value });
+
+export const player = (seat: string, note?: string | number): UiNode =>
+  note === undefined ? { kind: "player", seat } : { kind: "player", seat, note };
 
 export const row = (...children: UiNode[]): UiNode => ({ kind: "row", children });
 

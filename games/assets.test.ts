@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import arcana from "./arcana/game.ts";
+import fiveDice from "./five-dice/game.ts";
 import { FACES, SCANS } from "./arcana/art/scans.ts";
 import { art } from "../scripts/art.ts";
 import { assetPaths, assetsOf, bundles, packNames } from "../scripts/packs.ts";
@@ -58,6 +59,22 @@ test("Ludo's pawns are zizi3d models in metres, standing on their base, two of t
       assert.ok(bounds.max[1] * shown > 3 && bounds.max[1] * shown < 5, `${color} ${kind}: 3 to 5 cm tall`);
     }
   }
+});
+
+test("Five Dice's tray is a zizi3d model in metres, standing on its base, round the dice's two zones (npm run pieces)", () => {
+  const file = readFileSync(new URL("five-dice/assets/tray.glb", import.meta.url));
+  assert.equal(file.readUInt32LE(0), 0x46546c67, "a GLB");
+  const json = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString());
+  const { header, bounds } = json.scenes[json.scene].extras;
+  assert.equal(header.units, "metre");
+  assert.equal(bounds.min[1], 0, "on its base");
+  const cm = (axis: number) => [bounds.min[axis] * 100, bounds.max[axis] * 100] as const;
+  const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 0.1, `${a} is ${b}`);
+  const { tray, kept } = fiveDice.manifest.zones;
+  // Its rim is 1.4 cm wide.
+  for (const edge of cm(0)) near(Math.abs(edge), tray.size[0] / 2 + 1.4);
+  near(cm(2)[1], tray.at[1] + tray.size[1] / 2 + 1.4);
+  assert.ok(cm(2)[0] < kept.at[1] - kept.cell / 2, "the slots are inside it");
 });
 
 test("Arcana's sheet has each card where the game looks for it, in whole cells (npm run tarot)", () => {

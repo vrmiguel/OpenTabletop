@@ -2,7 +2,9 @@
   import { tick } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
   import type { Room } from "../lib/room.svelte";
+  import { type Covered, sharedFocus } from "../lib/camera";
   import { onlyWords } from "../lib/panels";
+  import { tellSeated } from "../lib/seated";
   import type { Panel } from "../lib/protocol";
   import ActButton from "../parts/ActButton.svelte";
   import Fold from "../parts/Fold.svelte";
@@ -43,10 +45,14 @@
   const view = $derived(room.view);
   // A seat may have a zone of its own that its player looks at up close.
   let close = $state(true);
-  const canLookClose = $derived(!!view?.seat && !!room.manifest?.seats.find((s) => s.id === view.seat)?.focus);
+  const canLookClose = $derived(
+    !!view?.seat && !!room.manifest?.seats.find((s) => s.id === view.seat)?.focus && !sharedFocus(room.manifest),
+  );
   // A game's panels are for playing it: between games the room's card has the say.
   const panels = $derived(room.stage === "lobby" ? [] : (view?.panels ?? []));
-  const place = (where: string) => panels.filter((p) => p.place === where);
+  const place = (where: string) => panels.filter((p) => p.place === where && !p.pinned);
+  // Always in sight: first at the side, or, on a phone, under the table rather than in the drawer.
+  const pinned = $derived(panels.filter((p) => p.pinned));
   const topButtons = $derived(place("top").flatMap((p) => p.body.flatMap((node) => (node.kind === "button" ? [node] : []))));
   /** How a side panel folds. What's only there to be read starts folded where it'd cover the table. */
   const foldOf = (panel: Panel) => ({
@@ -56,6 +62,34 @@
   const press = (button: string) => void room.act({ kind: "button", button });
   const seatName = (id: string) => room.manifest?.seats.find((s) => s.id === id)?.name ?? id;
   const seatColor = (id: string) => room.manifest?.seats.find((s) => s.id === id)?.color ?? "#999";
+  tellSeated({
+    get me() {
+      return view?.seat ?? null;
+    },
+    who(seat) {
+      const sitting = room.members.find((m) => m.seat === seat);
+      return {
+        name: sitting?.nickname ?? view?.players[seat] ?? seatName(seat),
+        color: seatColor(seat),
+        away: !!sitting && !sitting.here,
+        computer: !!sitting?.computer,
+        turn: room.stage === "playing" && (view?.active ?? []).includes(seat),
+      };
+    },
+  });
+
+  // What's pinned, and the buttons, are always over the same edges of the table: the
+  // camera keeps clear of them. The drawer, once it's open, is over everything anyway.
+  const flat = new MediaQuery("max-height: 520px");
+  let sheetWidth = $state(0);
+  let dockHeight = $state(0);
+  let bottomHeight = $state(0);
+  let under = $state.raw<Covered | null>(null);
+  $effect(() => {
+    if (!pinned.length) under = null;
+    else if (!narrow) under = { top: 64, right: sheetWidth + 12, bottom: bottomHeight + 12 };
+    else if (!drawerOpen) under = { top: flat.current ? 58 : 92, right: flat.current ? sheetWidth + 8 : 0, bottom: dockHeight };
+  });
 
   /** What the drawer holds, for its handle. */
   const drawerSays = $derived(
@@ -127,7 +161,7 @@
 
 <div class="room" class:dim={showLobby}>
   {#if room.manifest}
-    <TableView {room} {close} onChoice={chose} />
+    <TableView {room} {close} {under} onChoice={chose} />
   {:else}
     <div class="backdrop felt"></div>
   {/if}
@@ -204,17 +238,23 @@
       {#each place("left") as panel (panel.id)}<PanelView {panel} {press} fold={foldOf(panel)} />{/each}
     </aside>
 
-    <aside class="right">
+    <aside class="right" bind:offsetWidth={sheetWidth}>
+      {#each pinned as panel (panel.id)}<PanelView {panel} {press} sheet="tall" />{/each}
       {#if room.stage !== "lobby"}<Players {room} />{/if}
       {#each place("right") as panel (panel.id)}<PanelView {panel} {press} fold={foldOf(panel)} />{/each}
       {@render gameLog()}
     </aside>
 
-    <div class="bottom">{@render actions()}</div>
+    <div class="bottom" class:steady={pinned.length} style:--right="{under?.right ?? 0}px" bind:offsetHeight={bottomHeight}>{@render actions()}</div>
   {:else if room.manifest && room.stage !== "lobby"}
     <!-- On a phone, what goes down the sides is in a drawer, under the actions. -->
-    <div class="dock">
-      <div class="bottom">{@render actions()}</div>
+    <div class="dock" class:pinning={pinned.length} style:--right="{under?.right ?? 0}px" bind:offsetHeight={dockHeight}>
+      <div class="bottom" class:steady={pinned.length}>{@render actions()}</div>
+      {#if pinned.length && !drawerOpen}
+        <div class="pinned" bind:offsetWidth={sheetWidth}>
+          {#each pinned as panel (panel.id)}<PanelView {panel} {press} sheet="tight" />{/each}
+        </div>
+      {/if}
       <section class="drawer paper" class:open={drawerOpen}>
         <button class="handle" onclick={() => (drawerOpen = !drawerOpen)} aria-expanded={drawerOpen}>
           <span class="grip"></span>
@@ -360,6 +400,7 @@
     font-weight: 700;
     backdrop-filter: blur(8px);
     box-shadow: var(--lift-small);
+    width: max-content;
     white-space: nowrap;
   }
   .status {
@@ -435,6 +476,13 @@
     transform: translateX(-50%);
     display: flex;
     gap: 0.6rem;
+  }
+
+  /* Beside something pinned: under the middle of what's free, and there whether or not it's one's turn. */
+  .bottom.steady {
+    left: calc(50% - var(--right, 0px) / 2);
+    min-height: 68px;
+    align-items: end;
   }
 
   .result {
@@ -637,6 +685,17 @@
     .dock .bottom > :global(*) {
       pointer-events: auto;
     }
+    .dock .bottom.steady {
+      min-height: 54px;
+    }
+    .pinning .bottom :global(.chit) {
+      padding: 0.35rem 0.5rem;
+    }
+    .pinned {
+      display: grid;
+      gap: 0.4rem;
+      width: calc(100% - 0.8rem);
+    }
     .drawer {
       width: 100%;
       border-radius: 18px 18px 0 0;
@@ -710,6 +769,16 @@
     .result,
     .notice {
       top: 3.6rem;
+    }
+    /* Its sheet is at the side, over the drawer's handle. */
+    .pinned {
+      position: fixed;
+      top: 3.2rem;
+      right: 0.5rem;
+      width: 19.5rem;
+    }
+    .pinning .bottom {
+      transform: translateX(calc(var(--right) / -2));
     }
   }
 </style>
